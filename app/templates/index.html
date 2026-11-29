@@ -151,6 +151,14 @@
 
     <!-- 퀘스트 탭 -->
     <section id="tab-quest" class="panel" hidden>
+      <!-- 검색: 글자를 넣으면 진행 중·완료·실패·숨김 전체에서 찾아 묶어서 보여 줌 -->
+      <div class="quest-search">
+        <span class="quest-search-icon" data-icon="search" data-size="15" aria-hidden="true"></span>
+        <input type="search" id="quest-search" autocomplete="off" spellcheck="false"
+               placeholder="{{ t('quest.searchPlaceholder') }}" aria-label="{{ t('quest.searchLabel') }}">
+        <button type="button" class="quest-search-clear" id="quest-search-clear" hidden
+                title="{{ t('quest.searchClear') }}" aria-label="{{ t('quest.searchClear') }}"><span data-icon="x" data-size="15"></span></button>
+      </div>
       <div class="subtabs">
         <button class="subtab active" data-list="in_progress">{{ t('quest.listInProgress') }} <b id="count-in_progress">-</b></button>
         <button class="subtab" data-list="completed">{{ t('quest.listCompleted') }} <b id="count-completed">-</b></button>

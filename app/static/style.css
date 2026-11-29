@@ -1864,6 +1864,24 @@ html[lang="en"] .topbar .state-pill { --state-pill-w: 184px; }  /* 영어: Game 
 #tab-quest .subtabs .subtab.active { color: var(--accent); border-bottom-color: var(--accent); }
 #tab-quest .subtabs .subtab b { color: inherit; }
 #tab-quest .quest-mark-seen { flex-shrink: 0; }
+/* 퀘스트 검색 칸 (2026-11-29): 글자를 넣으면 모든 목록에서 찾고, 맵 칩은 숨김 */
+.quest-search { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
+.quest-search-icon { position: absolute; left: 10px; display: flex; color: var(--text-faint); pointer-events: none; }
+.quest-search input {
+  width: 100%; min-height: 36px; padding: 6px 38px 6px 34px; font: inherit; font-size: 14px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.quest-search input::placeholder { color: var(--text-faint); }
+.quest-search input:focus { border-color: var(--accent); outline: none; }
+.quest-search input::-webkit-search-cancel-button { display: none; }
+.quest-search-clear {
+  position: absolute; right: 4px; display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--text-dim);
+}
+.quest-search-clear:hover { color: var(--text); background: var(--surface-2); }
+.quest-search-clear[hidden] { display: none; }
+#tab-quest.quest-searching .quest-map-filter-row { display: none; }
 #tab-quest .quest-map-filter-row {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start;
   gap: 8px; margin-bottom: 14px;

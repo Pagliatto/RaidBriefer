@@ -19,6 +19,7 @@ const state = {
   hidden: {},           // 안 할 퀘스트: { "퀘스트id": true }
   list: "in_progress",  // 진행 중 / 완료 / 실패 / 숨김
   map: FILTER_ALL,      // 맵 거르기 (FILTER_ALL = 전체)
+  query: "",            // 검색 글자 (있으면 모든 목록에서 찾음, list·map 은 그대로 두었다가 검색을 끝내면 돌아감)
 };
 
 // 직전 목록과 미확인 변경을 분리: 재시작·재렌더 후에도 배지와 1회 강조를 유지.
@@ -272,11 +273,68 @@ function notifyChanged(name) {
 // ---------- 진행 중 / 완료 / 실패 ----------
 document.querySelectorAll(".subtab").forEach((btn) => {
   btn.addEventListener("click", () => {
+    setQuestSearch("", false);  // 검색 중에 누르면 검색을 끝내고 그 목록으로
     state.list = btn.dataset.list;
     state.map = FILTER_ALL;
-    document.querySelectorAll(".subtab").forEach((b) => b.classList.toggle("active", b === btn));
     render();
   });
+});
+
+// ---------- 검색 (진행 중·완료·실패·숨김 전체) ----------
+const SEARCH_LISTS = ["in_progress", "completed", "failed", "hidden"];
+const questSearchInput = document.getElementById("quest-search");
+const questSearchClear = document.getElementById("quest-search-clear");
+// 대소문자·공백 차이를 무시하려고 한 모양으로 맞춤
+function searchNorm(text) {
+  return String(text || "").toLocaleLowerCase().replace(/\s+/g, " ").trim();
+}
+// 퀘스트 하나에서 찾을 글자: 이름(게임·영어), 상인(화면 이름·영어 키), 목표(번역·원문), 준비물·열쇠 이름
+const questSearchCache = new WeakMap();
+function questSearchText(q) {
+  let text = questSearchCache.get(q);
+  if (text !== undefined) return text;
+  const parts = [q.name, q.name_en, q.trader, q.trader_key];  // trader_key: 영어 상인 이름(prapor 등)
+  (q.objectives || []).forEach((o) => parts.push(o.text, o.original));
+  (q.prep || []).forEach((p) => {
+    parts.push(p.text);
+    (p.keys || []).forEach((k) => parts.push(k.name));
+  });
+  text = searchNorm(parts.filter(Boolean).join(" \n "));
+  questSearchCache.set(q, text);
+  return text;
+}
+// 띄어 쓴 낱말이 모두 들어 있으면 찾은 것 (예: "프라포 분석기")
+function questMatches(q, words) {
+  const text = questSearchText(q);
+  return words.every((w) => text.includes(w));
+}
+function searchWords() {
+  const norm = searchNorm(state.query);
+  return norm ? norm.split(" ") : [];
+}
+function setQuestSearch(value, rerender = true) {
+  clearTimeout(questSearchTimer);
+  if (questSearchInput.value !== value) questSearchInput.value = value;
+  questSearchClear.hidden = value === "";
+  if (state.query === value) return;
+  state.query = value;
+  if (rerender) render();
+}
+let questSearchTimer;
+questSearchInput.addEventListener("input", () => {
+  questSearchClear.hidden = questSearchInput.value === "";
+  clearTimeout(questSearchTimer);
+  // 글자마다 목록 전체를 다시 그리지 않게 잠깐 기다림
+  questSearchTimer = setTimeout(() => setQuestSearch(questSearchInput.value), 150);
+});
+questSearchInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.isComposing) return;
+  event.preventDefault();
+  setQuestSearch("");
+});
+questSearchClear.addEventListener("click", () => {
+  setQuestSearch("");
+  questSearchInput.focus();
 });
 
 // 글자를 안전하게 넣기 위한 작은 도우미 (HTML로 해석되지 않게)
@@ -489,9 +547,9 @@ function mapTag(name, nightMaps, filterable = false, mapKey = name) {
 
 // 퀘스트 탭으로 가서 해당 퀘스트 카드들을 반짝이며 보여주기 (홈에서 씀)
 function goToQuests(ids) {
+  setQuestSearch("", false);  // 검색 결과 대신 진행 중 목록에서 보여 줌
   state.list = "in_progress";
   state.map = FILTER_ALL;
-  document.querySelectorAll(".subtab").forEach((b) => b.classList.toggle("active", b.dataset.list === "in_progress"));
   render();
   goTab("quest");
   const cards = ids.map((id) => document.querySelector(`.quest[data-quest-id="${CSS.escape(id)}"]`)).filter(Boolean);
@@ -551,7 +609,8 @@ function appendPrepWithWiki(parent, chip, keys, nameOnly = false) {
   parent.append(group);
 }
 
-function renderQuest(q) {
+// list: 이 카드가 들어 있는 목록 (검색 화면에서는 카드마다 다름)
+function renderQuest(q, list = state.list) {
   // 상인별 색상: CSS의 .trader-prapor 같은 이름으로 색을 정해 둠
   const li = el("li", `quest trader-${q.trader_key || "etc"}`);
   li.dataset.questId = q.id;  // 홈에서 "이 퀘스트로 가기" 할 때 찾는 이름표
@@ -564,7 +623,8 @@ function renderQuest(q) {
   decorateQuestChange(li, name, q.id);
 
   const meta = el("div", "quest-meta");
-  q.maps.forEach((m) => meta.append(mapTag(m, q.night_maps, true)));
+  // 검색 화면에서는 맵 칩이 없으니 맵 이름표도 누르는 버튼으로 만들지 않음
+  q.maps.forEach((m) => meta.append(mapTag(m, q.night_maps, searchWords().length === 0)));
   if (q.level) meta.append(el("span", "", `Lv${q.level}+`));
   const sourceTag = questSourceTag(q.source);
   if (sourceTag) meta.append(sourceTag);
@@ -580,7 +640,7 @@ function renderQuest(q) {
     meta.append(mark);
   }
   // 진행 중 / 숨김 목록에서는 "안 할 퀘스트" 숨기기·다시 보기 버튼
-  if (state.list === "in_progress" || state.list === "hidden") {
+  if (list === "in_progress" || list === "hidden") {
     const hidden = !!state.hidden[q.id];
     const btn = el("button", "hide-btn", hidden ? t("quest.show") : t("quest.hide"));
     btn.type = "button";
@@ -596,7 +656,7 @@ function renderQuest(q) {
   // 목표: 무엇을 해야 하는지
   if (q.objectives && q.objectives.length) {
     const ol = el("ul", "objectives");
-    const checkable = state.list === "in_progress";
+    const checkable = list === "in_progress";
     q.objectives.forEach((o) => {
       const item = el("li", o.optional ? "optional" : "");
       // 진행 중 목록에서는 앞에 동그라미 체크 (해낸 목표 → 지도 핀 빠짐, 2026-11-28 사용자)
@@ -666,19 +726,51 @@ function render() {
   if (!data) return;
   resetQuestHover();
   questChangeObserver.disconnect();
-  ["in_progress", "completed", "failed", "hidden"].forEach((k) => {
-    document.getElementById(`count-${k}`).textContent = questsOf(k).length;
+  const words = searchWords();
+  const searching = words.length > 0;
+  // 검색 중이면 목록 버튼의 숫자 = 그 목록에서 찾은 개수, 고른 표시는 끔
+  const found = {};
+  SEARCH_LISTS.forEach((k) => {
+    found[k] = searching ? questsOf(k).filter((q) => questMatches(q, words)) : questsOf(k);
+    document.getElementById(`count-${k}`).textContent = found[k].length;
   });
+  document.querySelectorAll("#tab-quest .subtab").forEach((b) => {
+    b.classList.toggle("active", !searching && b.dataset.list === state.list);
+  });
+  document.getElementById("tab-quest").classList.toggle("quest-searching", searching);
+  const list = document.getElementById("quest-list");
+  list.replaceChildren();
 
-  const items = questsOf(state.list);
+  if (searching) {
+    // 진행 중 → 완료 → 실패 → 숨김 순서로 묶어서, 찾은 게 없는 묶음은 빼고
+    SEARCH_LISTS.filter((k) => found[k].length).forEach((k) => {
+      list.append(el("li", "list-divider", `${t(SEARCH_LIST_LABEL[k])} (${found[k].length})`));
+      found[k].forEach((q) => list.append(renderQuest(q, k)));
+    });
+    if (!list.children.length) list.append(el("li", "empty", t("quest.searchEmpty")));
+  } else {
+    renderQuestList(list, questsOf(state.list));
+  }
+
+  let footer = data.data_message + " · " +
+    (data.prestige_since ? t("quest.footerPrestige", { date: data.prestige_since }) : t("quest.footerAllLogs"));
+  document.getElementById("footer").textContent = footer;
+  updateQuestChangeDots();
+  observeQuestChanges();
+}
+const SEARCH_LIST_LABEL = {
+  in_progress: "quest.listInProgress", completed: "quest.listCompleted",
+  failed: "quest.listFailed", hidden: "quest.listHidden",
+};
+
+// 검색하지 않을 때: 지금 고른 목록 하나를 맵 칩으로 걸러서
+function renderQuestList(list, items) {
   renderMapFilter(items);
 
   const shown = state.map === FILTER_ALL ? items : items.filter((q) => q.maps.includes(state.map));
   // 맵 하나를 골랐으면 "어느 맵에서나" 할 수 있는 레이드 퀘스트도 아래에 같이 (준비물 챙기기용)
   const anywhere = (state.map !== FILTER_ALL && !NOT_A_MAP.includes(state.map) && state.list === "in_progress")
     ? anywhereQuests(items) : [];
-  const list = document.getElementById("quest-list");
-  list.replaceChildren();
   if (shown.length === 0 && anywhere.length === 0) {
     list.append(el("li", "empty", t("quest.empty")));
   } else {
@@ -688,12 +780,6 @@ function render() {
       anywhere.forEach((q) => list.append(renderQuest(q)));
     }
   }
-
-  let footer = data.data_message + " · " +
-    (data.prestige_since ? t("quest.footerPrestige", { date: data.prestige_since }) : t("quest.footerAllLogs"));
-  document.getElementById("footer").textContent = footer;
-  updateQuestChangeDots();
-  observeQuestChanges();
 }
 
 let questLoadRevision = 0;
