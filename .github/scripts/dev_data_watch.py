@@ -1,7 +1,8 @@
 """tarkov.dev 공개 데이터가 지난번과 달라졌는지 보고, 달라졌으면 디스코드 관리자 채널에 요약을 보낸다.
 
 깃허브 Actions(.github/workflows/dev-data-watch.yml)가 하루 한 번 실행한다.
-보는 것: 퀘스트(추가·삭제·이름·목표 글·맵·개수·자리 수)와 지도 표시(탈출구·트랜짓·BTR 정류장).
+보는 것: 퀘스트(추가·삭제·이름·목표 글·맵·개수·자리 수), 지도 표시(탈출구·트랜짓·BTR 정류장),
+보스 등장(맵마다 보스가 생기거나 빠짐·등장 구역 이름, 2026-11-29 콜론타이가 빠진 걸 놓쳐서 더함).
 아이템·은신처는 프로그램이 dev 를 그대로 보여 줘서 따로 할 일이 없으므로 보지 않는다.
 비교는 영어 원문으로만 한다 (번역 문구 수정까지 알리면 시끄러움).
 
@@ -197,6 +198,49 @@ def diff_quest(old, new):
     return notes
 
 
+def _zone_kind(mob):
+    """지도 보스 구역 묶음 (app/map_views.py 와 같은 규칙): 군즈 / 컬티스트 / 그 밖의 보스."""
+    return {"bossKnight": "goons", "sectantPriest": "cultist"}.get(mob, "boss")
+
+
+def _is_zone_boss(mob):
+    """지도에 구역을 그리는 보스인가 (app/map_views.py 와 같은 규칙. 경호원·PMC·Black Division·감염자 제외)."""
+    return isinstance(mob, str) and (mob.startswith("boss") or mob == "sectantPriest") and "infected" not in mob.lower()
+
+
+def _boss_zones(row):
+    """요약본 맵 한 줄에서 보스 → 등장 구역 이름들. spawns 칸이 없는 옛 요약본이면 None."""
+    spawns = row.get("spawns")
+    if not isinstance(spawns, dict):
+        return None
+    result = {}
+    for zone, mobs in spawns.items():
+        for mob in mobs if isinstance(mobs, dict) else {}:
+            if _is_zone_boss(mob):
+                result.setdefault(mob, set()).add(zone)
+    return result
+
+
+def diff_bosses(old_m, new_m):
+    """맵마다 보스가 생기거나 빠졌는지, 등장 구역 이름이 바뀌었는지 (자리 수 변화는 시끄러워서 안 봄)."""
+    lines = []
+    for key in sorted(set(old_m) & set(new_m)):
+        before, after = _boss_zones(old_m[key]), _boss_zones(new_m[key])
+        if before is None or after is None:
+            continue
+        name = new_m[key]["name"]
+        for mob in sorted(set(before) | set(after)):
+            if mob not in before:
+                lines.append(f"{name}: 보스 생김 {mob} (구역 {', '.join(sorted(after[mob])[:3])})")
+            elif mob not in after:
+                lines.append(f"{name}: 보스 빠짐 {mob} (구역 {', '.join(sorted(before[mob])[:3])})")
+            elif before[mob] != after[mob]:
+                came, gone = sorted(after[mob] - before[mob]), sorted(before[mob] - after[mob])
+                parts = ([f"+{', '.join(came[:3])}"] if came else []) + ([f"-{', '.join(gone[:3])}"] if gone else [])
+                lines.append(f"{name}: {mob} 등장 구역 " + " ".join(parts))
+    return lines
+
+
 def diff(old, new):
     """달라진 점을 묶음별 줄 목록으로: [(제목, [줄, ...]), ...]. 없으면 빈 목록."""
     groups = []
@@ -233,6 +277,9 @@ def diff(old, new):
                 map_lines.append(f"{new_m[key]['name']}: {label} 삭제 {len(gone)} ({', '.join(gone[:3])})")
     if map_lines:
         groups.append(("지도 표시", map_lines))
+    boss_lines = diff_bosses(old_m, new_m)
+    if boss_lines:
+        groups.append(("보스 등장", boss_lines))
     return groups
 
 
@@ -338,7 +385,18 @@ def overlap(old, new, corrections):
         for zone in _list(entry.get("zones")):
             if isinstance(zone, dict) and isinstance(zone.get("spawn_location"), str):
                 ours.setdefault(zone["spawn_location"], set()).update(b for b in _list(zone.get("bosses")) if isinstance(b, str))
+        # 직접 찍은 자리(manual_N)는 dev 구역 이름과 상관없음. 대신 프로그램은 dev 가 그 맵 보스 목록에서 뺀 보스의
+        # 자리를 그리지 않으므로(map_views valid_bosses), 보스가 맵에서 빠지거나 다시 생기는 것만 봄
+        manual = {mob for name, bosses in ours.items() if name.startswith("manual_") for mob in bosses}
+        old_bosses, new_bosses = _boss_zones(pair[0]) or {}, _boss_zones(pair[1]) or {}
+        for mob in sorted(manual):
+            if mob in old_bosses and mob not in new_bosses:
+                lines.append(f"{pair[1]['name']} 보스 {mob}: dev 맵 보스 목록에서 빠짐 → 우리가 찍은 자리도 안 보임, 보정을 지울지 확인")
+            elif mob not in old_bosses and mob in new_bosses:
+                lines.append(f"{pair[1]['name']} 보스 {mob}: dev 맵 보스 목록에 다시 생김 → 우리가 찍은 자리가 다시 보임, 겹치는지 확인")
         for name, bosses in ours.items():
+            if name.startswith("manual_"):
+                continue
             before = {mob: n for mob, n in (pair[0]["spawns"].get(name) or {}).items() if mob in bosses}
             after = {mob: n for mob, n in ((pair[1].get("spawns") or {}).get(name) or {}).items() if mob in bosses}
             notes = []
@@ -361,6 +419,18 @@ def overlap(old, new, corrections):
             continue
         for name, entry in groups.items():
             if not isinstance(entry, dict) or entry.get("manual") is True:
+                continue
+            if "zone" in entry:
+                # 편집 도구로 dev 보스 구역을 옮기거나 숨긴 보정 (이름 = <구역>_<종류>). 그 구역의 그 종류 보스가 dev 에 있어야 쓰임
+                zone, kind = entry.get("zone"), entry.get("kind")
+                def has_kind(row):
+                    mobs = ((row.get("spawns") or {}).get(zone) or {})
+                    return any(_is_zone_boss(mob) and _zone_kind(mob) == kind for mob in mobs)
+                was, now = has_kind(pair[0]), has_kind(pair[1])
+                if was and not now:
+                    lines.append(f"{pair[1]['name']} 보스 구역 {zone}({kind}): dev 에서 사라짐 → 옮긴 자리가 안 보임, 보정을 지우거나 확인")
+                elif now and not was:
+                    lines.append(f"{pair[1]['name']} 보스 구역 {zone}({kind}): dev 에 다시 생김 → 옮긴 자리가 다시 쓰임, 맞는지 확인")
                 continue
             before, after = bd_spots(pair[0], name), bd_spots(pair[1], name)
             if before is None:
