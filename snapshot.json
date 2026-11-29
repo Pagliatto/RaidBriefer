@@ -679,12 +679,6 @@
    "spawns": {
     "ZoneCarShowroom": {
      "bossBoar": 11
-    },
-    "ZoneClimova": {
-     "bossKolontay": 5
-    },
-    "ZoneMvd": {
-     "bossKolontay": 3
     }
    },
    "transits": [
@@ -4850,6 +4844,16 @@
      "spots": 1,
      "text": "Locate and mark the third yellow minibus with an MS2000 Marker on Interchange",
      "type": "mark"
+    },
+    {
+     "count": 10,
+     "exit": "",
+     "id": "6a60b0d2b5ca989d33e5b7e0",
+     "maps": [],
+     "optional": false,
+     "spots": 0,
+     "text": "Hand over any found in raid items from the Tools category",
+     "type": "giveItem"
     }
    ]
   },
@@ -18763,6 +18767,105 @@
      "spots": 0,
      "text": "Eliminate any target with headshots with 7.62x51 assault rifles or DMRs on Reserve",
      "type": "shoot"
+    }
+   ]
+  },
+  "6a763df2161e4b45b1015663": {
+   "name": "A Familiar Face...",
+   "objectives": [
+    {
+     "count": 1,
+     "exit": "EXFIL_Train",
+     "id": "6a763e19bd8de85aeadb9ae9",
+     "maps": [
+      "lighthouse"
+     ],
+     "optional": false,
+     "spots": 0,
+     "text": "Extract from Lighthouse through the Armored Train while wearing a Kirasa-N or NFM THOR CRV body armor",
+     "type": "extract"
+    }
+   ]
+  },
+  "6a763f35ce9a947b4d0918b6": {
+   "name": "Scope the Clearing",
+   "objectives": [
+    {
+     "count": 1,
+     "exit": "",
+     "id": "6a763f75f576e81b8e6b8f67",
+     "maps": [
+      "lighthouse"
+     ],
+     "optional": false,
+     "spots": 0,
+     "text": "Plant the first Wi-Fi Camera at the smuggler train platform on Lighthouse",
+     "type": "plantItem"
+    },
+    {
+     "count": 1,
+     "exit": "",
+     "id": "6a763f7f1ededcaf200ca692",
+     "maps": [
+      "lighthouse"
+     ],
+     "optional": false,
+     "spots": 0,
+     "text": "Plant the second Wi-Fi Camera at the smuggler train platform on Lighthouse",
+     "type": "plantItem"
+    },
+    {
+     "count": 1,
+     "exit": "",
+     "id": "6a763f8ad239ab959b01b406",
+     "maps": [
+      "lighthouse"
+     ],
+     "optional": false,
+     "spots": 0,
+     "text": "Plant the third Wi-Fi Camera at the Woods transit on Lighthouse",
+     "type": "plantItem"
+    }
+   ]
+  },
+  "6a764462e432ba0a190a7fe9": {
+   "name": "Ease the Move",
+   "objectives": [
+    {
+     "count": 1,
+     "exit": "",
+     "id": "6a7644d7cd5859d2bae67b94",
+     "maps": [
+      "lighthouse"
+     ],
+     "optional": false,
+     "spots": 0,
+     "text": "Locate and mark the first Rogue stash at the abandoned island village with an MS2000 Marker on Lighthouse",
+     "type": "mark"
+    },
+    {
+     "count": 1,
+     "exit": "",
+     "id": "6a7644e7e4bd2d87892d3cfb",
+     "maps": [
+      "lighthouse"
+     ],
+     "optional": false,
+     "spots": 0,
+     "text": "Locate and mark the second Rogue stash at the abandoned island village with an MS2000 Marker on Lighthouse",
+     "type": "mark"
+    },
+    {
+     "count": 1,
+     "exit": "",
+     "id": "6a7644f49281c8eb4d773659",
+     "maps": [
+      "lighthouse"
+     ],
+     "optional": false,
+     "spots": 0,
+     "text": "Locate and mark the Rogue stash at the grotto with an MS2000 Marker on Lighthouse",
+     "type": "mark"
     }
    ]
   },
