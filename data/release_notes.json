@@ -342,5 +342,20 @@
       "After an update, errors from the previous version leave the alerts box (they stay in the report file)",
       "Fixed errors flickering back for a moment after clicking Got it in the alerts box"
     ]
+  },
+  "1.11.0": {
+    "date": "2026-11-29",
+    "ko": [
+      "퀘스트 탭 맨 위에 검색 칸이 생겼어요. 퀘스트 이름·상인·목표·아이템으로 진행 중·완료·실패·숨김 전체에서 찾아요",
+      "설정 → 정보에 [지금 업데이트] 버튼이 생겼어요. 위쪽 안내에서 [나중에]를 눌렀어도 여기서 업데이트할 수 있어요",
+      "tarkov.dev 에 새로 들어온 등대 퀘스트 3개의 목표를 한국어로 보여 주고, 착용 조건도 준비물에 나와요",
+      "게임에서 빠진 콜론타이 등장 구역을 타르코프 시내 지도에서 지웠어요"
+    ],
+    "en": [
+      "New search box at the top of the Quests tab: find quests by name, trader, objective or item across Active, Completed, Failed and Hidden",
+      "Settings → About now has an Update now button, so you can still update after choosing Later on the top banner",
+      "The three Lighthouse quests newly added to tarkov.dev show their objectives in Korean, and wear requirements appear in the prep list",
+      "Removed Kollontay's spawn zone from the Streets of Tarkov map since he was removed from the game"
+    ]
   }
 }
