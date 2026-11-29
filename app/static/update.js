@@ -9,6 +9,7 @@ const updateUI = {
   apply: document.getElementById("update-apply"),
   notes: document.getElementById("update-notes"),
   later: document.getElementById("update-later"),
+  applySettings: document.getElementById("update-apply-settings"),
   info: null,
   dismissed: null,
   starting: false,
@@ -61,13 +62,17 @@ function drawUpdate() {
   // 설정 창의 '버전' 칸
   const cur = document.getElementById("update-current");
   const status = document.getElementById("update-status");
+  const busy = s && (s.status === "downloading" || s.status === "installing");
   if (s) {
     cur.textContent = t("update.settingsCurrent", { current: s.current });
-    status.textContent = !s.latest ? t("update.settingsUnknown")
+    // 받는 중·실패는 설정 창에서도 보이게 (상단 안내는 설정 창에 가려짐)
+    status.textContent = busy ? t(s.status === "installing" ? "update.installing" : "update.downloading")
+      : s.status === "failed" ? t(s.retry ? "update.failedRetry" : "update.failed")
+      : !s.latest ? t("update.settingsUnknown")
       : s.available ? t("update.settingsNew", { latest: s.latest }) : t("update.settingsLatest");
   }
+  drawSettingsApply(busy);
   // 탭 아래 안내
-  const busy = s && (s.status === "downloading" || s.status === "installing");
   const show = s && (busy || s.status === "failed" || (s.available && !updateLaterChosen(s.latest))) && !updateInRaid();
   showUpdateBanner(Boolean(show));
   if (!show) return;
@@ -95,6 +100,19 @@ function drawUpdate() {
   updateUI.later.hidden = busy;
 }
 
+// 설정 → 정보의 [지금 업데이트]: 상단 안내와 같은 동작. [나중에]를 골랐어도 여기서는 보여 줌
+// 레이드 중에는 상단 안내처럼 숨김 (업데이트하면 프로그램이 잠깐 꺼지므로)
+function drawSettingsApply(busy) {
+  const s = updateUI.info;
+  const button = updateUI.applySettings;
+  const show = s && (busy || s.status === "failed" || s.available) && (busy || !updateInRaid());
+  button.hidden = !show;
+  if (!show) return;
+  if (s.status === "failed") button.textContent = t(s.retry ? "update.retry" : "update.openPage");
+  else button.textContent = s.can_apply ? t("update.apply") : t("update.openPage");
+  button.disabled = Boolean(busy || updateUI.starting);
+}
+
 let updatePollPromise = null;
 let updatePollTimer = null;
 let updatePollSequence = 0;
@@ -118,7 +136,9 @@ function loadUpdate() {
   })().finally(() => {
     clearTimeout(timeout);
     updatePollPromise = null;
-    const busy = ["downloading", "installing"].includes(updateUI.info?.status);
+    // 시작을 눌렀는데 아직 서버 답을 못 받은 것(starting)도 받는 중처럼 계속 확인:
+    // 시작 요청이 끊겨 실패했어도 연결이 돌아오면 상태를 받아 starting 이 풀리고 버튼을 다시 누를 수 있음
+    const busy = ["downloading", "installing"].includes(updateUI.info?.status) || updateUI.starting;
     // 받는 중·바꾸는 중에는 횟수 제한 없이 계속 확인 (느린 인터넷에서 실패해도 안내가 바뀌게)
     if (busy || (++updatePollAttempts < 240 && !updateUI.info?.check_finished)) {
       updatePollTimer = setTimeout(loadUpdate, busy ? 1500 : 3000);
@@ -127,15 +147,17 @@ function loadUpdate() {
   return updatePollPromise;
 }
 
-updateUI.apply.addEventListener("click", async () => {
+// 상단 안내와 설정 창의 [지금 업데이트]가 함께 씀
+async function startUpdate() {
   const s = updateUI.info;
-  if (!s) return;
+  if (!s || updateUI.starting) return;
   if (!s.can_apply || (s.status === "failed" && !s.retry)) {
     window.open(s.page, "_blank", "noopener");
     return;
   }
   updatePollSequence++;
   updateUI.apply.disabled = true;
+  updateUI.applySettings.disabled = true;
   updateUI.starting = true;
   drawUpdateDot();
   try {
@@ -153,7 +175,9 @@ updateUI.apply.addEventListener("click", async () => {
   // 받는 동안 진행 상태를 계속 보여 줌 (끝나면 프로그램이 닫힘)
   updatePollAttempts = 0;
   loadUpdate();
-});
+}
+updateUI.apply.addEventListener("click", startUpdate);
+updateUI.applySettings.addEventListener("click", startUpdate);
 
 updateUI.later.addEventListener("click", () => {
   updateUI.dismissed = updateUI.info.latest;

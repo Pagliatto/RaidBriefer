@@ -81,7 +81,7 @@
     "settingsTitle": "버전",
     "settingsCurrent": "RaidBriefer {current}",
     "settingsLatest": "최신 버전이에요.",
-    "settingsNew": "새 버전 {latest}이 있어요. 위쪽 안내에서 업데이트할 수 있어요.",
+    "settingsNew": "새 버전 {latest}이 있어요.",
     "settingsUnknown": "최신 버전을 확인하지 못했어요. (인터넷 연결 확인)",
     "settingsPrivacy": "켤 때와 아래 버튼을 누를 때 깃허브에 최신 버전만 물어봐요. 기록이나 개인 정보는 보내지 않아요.",
     "checkNow": "최신 버전 확인",
