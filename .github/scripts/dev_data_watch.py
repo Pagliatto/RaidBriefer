@@ -47,6 +47,8 @@ EXTRA_FILES = ("tasks_ko", "hideout", "hideout_en", "traders_en", "items_en")
 VIEWS_URL = "https://raw.githubusercontent.com/the-hideout/tarkov-dev/main/src/data/maps.json"
 # 덧붙여 보는 칸 (요약본 맨 위). 그날 못 받았으면 지난 값을 그대로 이어 씀
 EXTRA_FIELDS = {"items": "아이템 이름", "traders": "상인 이름", "hideout": "은신처", "views": "지도 그림·층 설정"}
+MISSING_LABELS = {"tasks_ko": "공식 한국어", "hideout": "은신처", "hideout_en": "은신처 이름", "traders_en": "상인 이름",
+                  "items_en": "아이템 이름", "views": "지도 그림·층 설정"}
 REFERENCE = "참고 · "  # 이 머리말로 시작하는 묶음은 '저절로 반영되는 변화' (카드 아래쪽, 줄 수 적게)
 LINES_PER_REFERENCE = 5
 HANGUL = re.compile("[가-힣]")
@@ -287,13 +289,18 @@ def build_snapshot(data):
             "transits": sorted(_text(map_en, t.get("description")) for t in _list(m.get("transits")) if isinstance(t, dict)),
             "btr": sorted(_text(map_en, s.get("name")) for s in _list(m.get("btrStops")) if isinstance(s, dict)),
             # 좌표 지문: 이름표 → 지문 (이름이 같은 것이 여러 개면 #2, #3)
-            "pos": _pos_table([(f"{_text(map_en, e.get('name')) or '?'} ({e.get('faction') or '?'})", e) for e in _list(m.get("extracts"))]
-                              + [(f"transit: {_text(map_en, t.get('description'))}", t) for t in _list(m.get("transits"))]
-                              + [(f"BTR: {_text(map_en, s.get('name'))}", s) for s in _list(m.get("btrStops"))]),
+            "pos": _pos_table([(f"{_text(map_en, e.get('name')) or '?'} ({e.get('faction') or '?'})", e) for e in _list(m.get("extracts")) if isinstance(e, dict)]
+                              + [(f"transit: {_text(map_en, t.get('description'))}", t) for t in _list(m.get("transits")) if isinstance(t, dict)]
+                              + [(f"BTR: {_text(map_en, s.get('name'))}", s) for s in _list(m.get("btrStops")) if isinstance(s, dict)]),
             "raid": m.get("raidDuration") if isinstance(m.get("raidDuration"), (int, float)) else None,
-            "locks": [len(_list(m.get("locks"))), _hash([[l.get("lockType"), _ids(l.get("key")), _points(l)] for l in _list(m.get("locks")) if isinstance(l, dict)])],
-            "loot": [len(_list(m.get("lootLoose"))), _hash([[_ids(l.get("items")), _points(l)] for l in _list(m.get("lootLoose")) if isinstance(l, dict)])],
+            # 지문은 항목 순서와 상관없게 (dev 가 같은 내용을 다른 순서로 내보내도 바뀐 걸로 안 보이게)
+            "locks": [len(_list(m.get("locks"))), _hash(_sorted_rows([l.get("lockType"), _ids(l.get("key")), _points(l)]
+                                                                     for l in _list(m.get("locks")) if isinstance(l, dict)))],
+            "loot": [len(_list(m.get("lootLoose"))), _hash(_sorted_rows([_ids(l.get("items")), _points(l)]
+                                                                       for l in _list(m.get("lootLoose")) if isinstance(l, dict)))],
             "access": _ids(m.get("accessKeys")),
+            # 그 맵 보스 목록 (등장 구역이 비었어도 포함: 프로그램 valid_bosses 와 같음)
+            "bosses": sorted({b["mob"] for b in _list(m.get("bosses")) if isinstance(b, dict) and _is_zone_boss(b.get("mob"))}),
         }
     snapshot = {"version": SNAPSHOT_VERSION, "quests": quests, "maps": map_rows}
     # 덧붙여 보는 칸: 못 받은 날은 None → main 이 지난 값을 이어 씀
@@ -301,16 +308,25 @@ def build_snapshot(data):
     snapshot["traders"] = _names(data.get("traders_en"), "Nickname")
     snapshot["hideout"] = _hideout(data.get("hideout"), data.get("hideout_en")) if data.get("hideout") else None
     snapshot["views"] = _views(data.get("views"))
+    # 그날 못 받은 덧붙인 데이터 (main 이 꺼내서 지난 값을 이어 쓰고 카드에 알림. 요약본에는 저장 안 함)
+    snapshot["_missing"] = [label for name, label in MISSING_LABELS.items() if data.get(name) is None]
     return snapshot
 
 
+def _sorted_rows(rows):
+    return sorted(rows, key=lambda row: json.dumps(row, sort_keys=True))
+
+
 def _pos_table(rows):
-    table, seen = {}, {}
+    """이름표 → 좌표 지문. 이름이 같은 것이 여러 개면 지문을 정렬해 #2, #3 을 붙임 (입력 순서와 상관없게)."""
+    hashes = {}
     for label, value in rows:
-        if not isinstance(value, dict):
-            continue
-        seen[label] = seen.get(label, 0) + 1
-        table[label if seen[label] == 1 else f"{label} #{seen[label]}"] = _hash(_points(value))
+        if isinstance(value, dict):
+            hashes.setdefault(label, []).append(_hash(_points(value)))
+    table = {}
+    for label, values in hashes.items():
+        for index, value in enumerate(sorted(values), 1):
+            table[label if index == 1 else f"{label} #{index}"] = value
     return table
 
 
@@ -446,20 +462,35 @@ def _boss_zones(row):
     return result
 
 
+def _map_bosses(old_row, new_row):
+    """두 요약본의 그 맵 보스 목록. 둘 다 'bosses' 칸(등장 구역이 비어도 포함)이 있으면 그것,
+    한쪽이라도 옛 요약본이면 둘 다 '등장 구역이 있는 보스'로 (섞어 비교하면 없던 변화가 생긴 것처럼 보임). 못 보면 None."""
+    if isinstance(old_row.get("bosses"), list) and isinstance(new_row.get("bosses"), list):
+        return set(old_row["bosses"]), set(new_row["bosses"])
+    before, after = _boss_zones(old_row), _boss_zones(new_row)
+    return None if before is None or after is None else (set(before), set(after))
+
+
 def diff_bosses(old_m, new_m):
     """맵마다 보스가 생기거나 빠졌는지, 등장 구역 이름이 바뀌었는지 (자리 수 변화는 시끄러워서 안 봄)."""
     lines = []
     for key in sorted(set(old_m) & set(new_m)):
         before, after = _boss_zones(old_m[key]), _boss_zones(new_m[key])
-        if before is None or after is None:
+        lists = _map_bosses(old_m[key], new_m[key])
+        if before is None or after is None or lists is None:
             continue
+        old_list, new_list = lists
         name = new_m[key]["name"]
-        for mob in sorted(set(before) | set(after)):
-            if mob not in before:
-                lines.append(f"{name}: 보스 생김 {mob} (구역 {', '.join(sorted(after[mob])[:3])})")
-            elif mob not in after:
-                lines.append(f"{name}: 보스 빠짐 {mob} (구역 {', '.join(sorted(before[mob])[:3])})")
-            elif before[mob] != after[mob]:
+        def zones(table, mob):
+            return ", ".join(sorted(table.get(mob, ()))[:3]) or "없음"
+        for mob in sorted(old_list | new_list | set(before) | set(after)):
+            if mob not in old_list and mob in new_list:
+                lines.append(f"{name}: 보스 생김 {mob} (구역 {zones(after, mob)})")
+            elif mob in old_list and mob not in new_list:
+                lines.append(f"{name}: 보스 빠짐 {mob} (구역 {zones(before, mob)})")
+            elif before.get(mob, set()) != after.get(mob, set()):
+                before.setdefault(mob, set())
+                after.setdefault(mob, set())
                 came, gone = sorted(after[mob] - before[mob]), sorted(before[mob] - after[mob])
                 parts = ([f"+{', '.join(came[:3])}"] if came else []) + ([f"-{', '.join(gone[:3])}"] if gone else [])
                 lines.append(f"{name}: {mob} 등장 구역 " + " ".join(parts))
@@ -749,7 +780,7 @@ def overlap(old, new, corrections):
         # 직접 찍은 자리(manual_N)는 dev 구역 이름과 상관없음. 대신 프로그램은 dev 가 그 맵 보스 목록에서 뺀 보스의
         # 자리를 그리지 않으므로(map_views valid_bosses), 보스가 맵에서 빠지거나 다시 생기는 것만 봄
         manual = {mob for name, bosses in ours.items() if name.startswith("manual_") for mob in bosses}
-        old_bosses, new_bosses = _boss_zones(pair[0]) or {}, _boss_zones(pair[1]) or {}
+        old_bosses, new_bosses = _map_bosses(pair[0], pair[1]) or (set(), set())
         for mob in sorted(manual):
             if mob in old_bosses and mob not in new_bosses:
                 lines.append(f"{pair[1]['name']} 보스 {mob}: dev 맵 보스 목록에서 빠짐 → 우리가 찍은 자리도 안 보임, 보정을 지울지 확인")
@@ -804,14 +835,24 @@ def overlap(old, new, corrections):
     return lines
 
 
-def carry_over(old, new):
-    """덧붙여 보는 칸을 그날 못 받았거나(None) 크게 줄었으면 지난 값을 이어 씀. 못 받은 칸 이름 목록을 돌려줌."""
-    missing = []
+def carry_over(old, new, fetch_missing=()):
+    """덧붙여 보는 칸을 그날 못 받았거나(None) 크게 줄었으면 지난 값을 이어 씀 (기준이 비어 버리지 않게).
+    못 받았거나 줄어든 데이터 이름 목록을 돌려줌 → 카드 '참고'에 매일 나옴 (영영 줄어든 것도 알 수 있게)."""
+    missing = list(fetch_missing)
     for field, label in EXTRA_FIELDS.items():
         before, after = old.get(field), new.get(field)
         if isinstance(before, dict) and before and (not isinstance(after, dict) or len(after) < len(before) * MIN_KEEP_RATIO):
             new[field] = before
-            missing.append(label)
+            if label not in missing:
+                missing.append(label + (" (크게 줄어듦)" if isinstance(after, dict) and after else ""))
+    if "공식 한국어" in missing:
+        # 공식 한국어 표를 못 받은 날: 목표마다 지난 값(ko)을 이어 씀 → 다음 날 비교가 끊기지 않게
+        old_ko = {(qid, g.get("id")): g["ko"] for qid, q in (old.get("quests") or {}).items()
+                  for g in _list(q.get("objectives")) if isinstance(g, dict) and "ko" in g}
+        for qid, q in (new.get("quests") or {}).items():
+            for g in _list(q.get("objectives")):
+                if (qid, g.get("id")) in old_ko:
+                    g["ko"] = old_ko[(qid, g.get("id"))]
     return missing
 
 
@@ -826,23 +867,45 @@ def looks_broken(old, new):
 
 # ---------- 알림 ----------
 
-def build_payload(groups, warning=""):
-    parts = []
-    if warning:
-        parts.append(f"⚠ {warning}")
-    # 중요한 묶음 먼저, 참고 묶음은 구분선 아래에 줄 수를 적게 (글자 수가 넘치면 참고부터 잘림)
-    important = [g for g in groups if not g[0].startswith(REFERENCE)]
-    reference = [g for g in groups if g[0].startswith(REFERENCE)]
-    for index, (title, lines) in enumerate(important + reference):
-        is_reference = title.startswith(REFERENCE)
-        if is_reference and index == len(important):
-            parts.append("── 참고: 프로그램이 저절로 따라가는 변화 ──")
-        limit = LINES_PER_REFERENCE if is_reference else LINES_PER_GROUP
-        shown = [f"• {line[:300]}" for line in lines[:limit]]
+LINE_LIMIT = 300  # 한 줄 최대 글자 (넘으면 '…')
+# 카드가 길면 이 순서로 줄여 봄: (중요 묶음 줄 수, 참고 묶음 줄 수). 참고 0 = 제목과 개수만, None = 참고 통째로 한 줄
+SHRINK_STEPS = ((LINES_PER_GROUP, LINES_PER_REFERENCE), (LINES_PER_GROUP, 0), (LINES_PER_GROUP, None),
+                (6, None), (3, None), (1, None), (0, None))
+
+
+def _short(line):
+    return line if len(line) <= LINE_LIMIT else line[: LINE_LIMIT - 1].rstrip() + "…"
+
+
+def _render(warning, important, reference, limit, reference_limit):
+    parts = [f"⚠ {warning}"] if warning else []
+    for title, lines in important:
+        shown = [f"• {_short(line)}" for line in lines[:limit]]
         if len(lines) > limit:
             shown.append(f"…외 {len(lines) - limit}개")
-        parts.append(f"**{title[len(REFERENCE):] if is_reference else title} {len(lines)}**\n" + "\n".join(shown))
-    description = "\n\n".join(parts)
+        parts.append(f"**{title} {len(lines)}**" + ("\n" + "\n".join(shown) if shown else ""))
+    if reference:
+        parts.append("── 참고: 프로그램이 저절로 따라가는 변화 ──")
+        if reference_limit is None:
+            parts.append(" · ".join(f"{title[len(REFERENCE):]} {len(lines)}" for title, lines in reference))
+        else:
+            for title, lines in reference:
+                shown = [f"• {_short(line)}" for line in lines[:reference_limit]]
+                if len(lines) > reference_limit and reference_limit:
+                    shown.append(f"…외 {len(lines) - reference_limit}개")
+                parts.append(f"**{title[len(REFERENCE):]} {len(lines)}**" + ("\n" + "\n".join(shown) if shown else ""))
+    return "\n\n".join(parts)
+
+
+def build_payload(groups, warning=""):
+    # 중요한 묶음 먼저, 참고 묶음은 구분선 아래에 줄 수를 적게.
+    # 글자 수(4096)가 넘치면 참고부터, 그다음 중요 묶음의 줄 수를 줄임 → 묶음 제목과 개수는 끝까지 남음
+    important = [g for g in groups if not g[0].startswith(REFERENCE)]
+    reference = [g for g in groups if g[0].startswith(REFERENCE)]
+    for limit, reference_limit in SHRINK_STEPS:
+        description = _render(warning, important, reference, limit, reference_limit)
+        if len(description) <= DESC_LIMIT:
+            break
     if len(description) > DESC_LIMIT:
         description = description[: DESC_LIMIT - 1].rstrip() + "…"
     title = "tarkov.dev 데이터가 바뀌었어요" + (" (참고만)" if groups and not important and not warning else "")
@@ -916,11 +979,17 @@ def _valid(snapshot):
     for quest in quests.values():
         if not isinstance(quest, dict) or not isinstance(quest.get("name"), str) or not isinstance(quest.get("objectives"), list):
             return False
+        if not _fields_ok(quest, QUEST_FIELD_TYPES):
+            return False
         for goal in quest["objectives"]:
             if not isinstance(goal, dict) or not isinstance(goal.get("id"), str) or not isinstance(goal.get("text"), str):
                 return False
+            if not _fields_ok(goal, GOAL_FIELD_TYPES):
+                return False
     for row in maps.values():
         if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+            return False
+        if not _fields_ok(row, MAP_FIELD_TYPES):
             return False
         if any(not isinstance(row.get(field), list) or any(not isinstance(x, str) for x in row[field])
                for field in ("extracts", "transits", "btr")):
@@ -931,7 +1000,47 @@ def _valid(snapshot):
                 not isinstance(mobs, dict) or any(not isinstance(mob, str) or type(n) is not int for mob, n in mobs.items())
                 for mobs in row["spawns"].values())):
             return False
+    # 맨 위 덧붙인 칸 (없거나 None 이면 괜찮음)
+    for field in ("items", "traders", "views"):
+        if snapshot.get(field) is not None and not _str_map(snapshot[field]):
+            return False
+    hideout = snapshot.get("hideout")
+    if hideout is not None and (not isinstance(hideout, dict) or any(
+            not isinstance(row, dict) or not isinstance(row.get("name"), str) or not isinstance(row.get("levels"), dict)
+            or any(not _str_list(needs) for needs in row["levels"].values())
+            for row in hideout.values())):
+        return False
     return True
+
+
+def _str_list(value):
+    return isinstance(value, list) and all(isinstance(x, str) for x in value)
+
+
+def _str_map(value):
+    return isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items())
+
+
+def _count_hash(value):
+    return isinstance(value, list) and len(value) == 2 and type(value[0]) is int and isinstance(value[1], str)
+
+
+def _number_or_none(value):
+    return value is None or (type(value) in (int, float) and math.isfinite(value))
+
+
+# 나중에 더한 칸의 모양 (있을 때만 검사. 모양이 틀린 요약본은 버리고 기준을 새로 만듦 → 비교하다 죽지 않게)
+QUEST_FIELD_TYPES = {"trader": lambda v: isinstance(v, str), "level": lambda v: v is None or type(v) is int,
+                     "map": lambda v: isinstance(v, str), "wiki": lambda v: isinstance(v, str),
+                     "requires": _str_list, "trader_req": _str_list, "keys": _str_list}
+GOAL_FIELD_TYPES = {"items": _str_list, "fir": lambda v: type(v) is bool, "keys": _str_list,
+                    "pos": lambda v: isinstance(v, str), "ko": lambda v: type(v) is bool}
+MAP_FIELD_TYPES = {"pos": _str_map, "raid": _number_or_none, "locks": _count_hash, "loot": _count_hash,
+                   "access": _str_list, "bosses": _str_list}
+
+
+def _fields_ok(row, types):
+    return all(check(row[field]) for field, check in types.items() if field in row)
 
 
 def main():
@@ -953,6 +1062,7 @@ def main():
 
     path = Path(args.snapshot)
     new = build_snapshot(load_all(args.from_dir))
+    fetch_missing = new.pop("_missing", [])  # 요약본에는 저장하지 않음
     old = read_snapshot(path)
 
     def save():
@@ -967,7 +1077,7 @@ def main():
         return
 
     warning = looks_broken(old, new)
-    missing = carry_over(old, new)
+    missing = carry_over(old, new, fetch_missing)
     groups = [] if warning else diff(old, new)
     if not warning:
         corrections = read_corrections(args.corrections)
@@ -979,6 +1089,9 @@ def main():
             lines = overlap(old, new, corrections)
             if lines:
                 groups.insert(0, (OVERLAP_TITLE, lines))
+    if missing and not warning:
+        # 못 받았거나 줄어든 데이터는 다른 변화가 없어도 카드로 알림 (조용히 비교가 멈추지 않게)
+        groups.append((REFERENCE + "받지 못한 데이터", [f"{label}: 오늘은 비교하지 않았어요 (지난 값을 그대로 씀)" for label in missing]))
     if not warning and not groups:
         # 옛 요약본에 없던 칸(보스 등장 구역·좌표 지문 등)은 알림 없이 채워 둠 → 다음부터 비교됨
         if new != old:
@@ -989,8 +1102,6 @@ def main():
         print("바뀐 것 없음")
         print("changed=false")
         return
-    if missing and not warning:
-        groups.append((REFERENCE + "받지 못한 데이터", [f"{label}: 오늘은 받지 못해 비교하지 않았어요" for label in missing]))
 
     deliver(build_payload(groups, warning), args.dry_run)
     # 알림을 보낸 뒤에만 기준을 바꿈 (보내기에 실패하면 내일 다시 알림). 고장으로 보이는 날은 기준을 그대로
