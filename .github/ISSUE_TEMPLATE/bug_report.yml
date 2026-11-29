@@ -27,6 +27,18 @@ body:
         - Not sure (잘 모르겠어요)
     validations:
       required: true
+  - type: dropdown
+    id: game_mode
+    attributes:
+      label: Game mode (게임 모드)
+      description: Which mode were you playing when it happened? (문제가 생겼을 때 어느 모드였나요?)
+      options:
+        - PvE
+        - PvP
+        - Seasonal (시즌)
+        - Not sure (잘 모르겠어요)
+    validations:
+      required: true
   - type: textarea
     id: what
     attributes:
