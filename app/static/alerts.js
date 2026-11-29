@@ -8,6 +8,8 @@
 // 신고 주소 (공개 링크, 비밀 아님. docs/notes/discord.md)
 const REPORT_DISCORD = "https://discord.gg/8MYr8QABYU";
 const REPORT_GITHUB = "https://github.com/Pagliatto/RaidBriefer/issues/new";
+// 깃허브 버그 양식 '게임 모드' 선택지 이름 (bug_report.yml game_mode 와 글자까지 같아야 미리 골라짐)
+const GITHUB_MODES = { pve: "PvE", pvp: "PvP", season: "Seasonal (시즌)" }; // i18n-ok 양식 선택지 이름
 const ALERT_LEVEL = { "LOG-01": "bad", "LOG-02": "bad", "LOG-03": "bad", "SAVE-01": "bad", "SAVE-02": "bad", "DATA-01": "warn", "UPD-01": "warn" };
 
 const alertsBox = (() => {
@@ -207,6 +209,7 @@ const alertsBox = (() => {
     if (info.windows) params.set("windows", info.windows);
     if (info.game_version) params.set("game_version", info.game_version);
     if (codes.length) params.set("alert_codes", codes.join(", "));
+    if (GITHUB_MODES[info.game_mode]) params.set("game_mode", GITHUB_MODES[info.game_mode]); // 모르면 비워 두고 사용자가 고름
     params.set("language", document.documentElement.lang === "ko" ? "한국어" : "English"); // i18n-ok 양식 선택지 이름
     openExternal(`${REPORT_GITHUB}?${params}`);
   });
@@ -240,6 +243,7 @@ const alertsBox = (() => {
       game: info.game_version || t("alerts.unknown"),
       windows: info.windows || t("alerts.unknown"),
       codes: allCodes().length ? allCodes().join(", ") : t("alerts.noCodes"),
+      mode: GITHUB_MODES[info.game_mode] ? t(`report.mode_${info.game_mode}`) : t("alerts.unknown"),
       recent: typeof info.recent === "string" ? info.recent.trim() : t("alerts.unknown"),
     });
     const ok = await copyText(text);

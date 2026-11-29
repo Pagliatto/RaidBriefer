@@ -349,9 +349,24 @@ class LogTail:
         self.lines_by_file = {}
         self.positions: dict[Path, int] = {}
         self.leftover: dict[Path, str] = {}
+        self.last_mode = None  # 이 폴더에서 마지막으로 본 게임 모드 ("pve"/"pvp"/"season"), 신고용 (PvP 거르기 전에 셈)
+        self.mode_by_file: dict[Path, tuple[str, str]] = {}  # 파일마다 마지막 요청 (줄 시각, 모드). 파일 하나만 다시 읽혀도 나머지를 잊지 않게
 
     def _files(self) -> list[Path]:
         return ([] if self.backend_only else sorted(self.folder.glob("*application_*.log"))) + sorted(self.folder.glob("*backend_*.log"))
+
+    def _update_mode(self) -> None:
+        """PvP 줄을 거르기 전에 파일마다 가장 나중 요청의 모드를 기억하고, 그중 가장 나중 것을 last_mode 로.
+        교체·축소·삭제된 파일(reset_paths)은 그 파일 기록을 지우고 다시 읽은 줄로만 다시 셈 (Codex 115)"""
+        for path in self.reset_paths:
+            self.mode_by_file.pop(path, None)
+        for path, file_lines in self.lines_by_file.items():
+            for line in reversed(file_lines):
+                mode = quest_log.request_mode(line)
+                if mode:
+                    self.mode_by_file[path] = (line[:23], mode)
+                    break
+        self.last_mode = max(self.mode_by_file.values())[1] if self.mode_by_file else None
 
     def new_lines(self) -> list[str]:
         lines = []
@@ -397,6 +412,7 @@ class LogTail:
         # application, backend 두 파일의 줄을 시간 순서로 섞기
         lines.sort(key=lambda l: l[:23])
         if not self.backend_only:
+            self._update_mode()
             timeline = quest_log.mode_timeline(self.folder)
             lines = [line for line in lines if quest_log.is_pve(timeline, quest_log.line_time(line))]
         return lines
@@ -555,8 +571,25 @@ def game_version() -> str | None:
     return match.group(1) if match else None
 
 
+# 지금 게임 모드 (신고용, 2026-11-29): 지켜보는 로그 폴더에서 마지막으로 본 서버 요청 기준.
+# 게임을 새로 켜서 새 폴더가 되면 첫 요청이 올 때까지 None (모름). PvE 동작에는 쓰지 않음
+_mode_lock = threading.Lock()
+_mode = {"mode": None}
+
+
+def current_mode() -> str | None:
+    with _mode_lock:
+        return _mode["mode"]
+
+
+def _set_mode(mode: str | None) -> None:
+    with _mode_lock:
+        _mode["mode"] = mode
+
+
 def _feed(tail: "LogTail", state: MapState, lookup: MapLookup, on_change=None) -> None:
     lines = tail.new_lines()
+    _set_mode(tail.last_mode)
     _count_health(tail)
     for line in lines:
         changed = apply_line(state, line, lookup)
@@ -584,6 +617,7 @@ def watch(interval: float = 1.0, on_change=print) -> None:
         newest = latest_log_folder()
         if newest != folder:  # 새 폴더나 설치 위치 변경은 빈 상태부터 다시 읽는다.
             folder, tail, state = newest, LogTail(newest) if newest else None, MapState()
+            _set_mode(None)
             _reset_health()
             on_change(state)
         _check_notifications(folder)

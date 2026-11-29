@@ -117,4 +117,5 @@ def report_info() -> dict:
         windows = f"Windows {platform.release()} ({platform.version()})"
     except Exception:
         windows = ""
-    return {"version": VERSION, "windows": windows, "game_version": game_version() or ""}
+    return {"version": VERSION, "windows": windows, "game_version": game_version() or "",
+            "game_mode": map_watch.current_mode() or ""}  # "pve"/"pvp"/"season", 모르면 빈칸

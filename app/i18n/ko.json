@@ -469,7 +469,7 @@
     "errorType": "종류: {type}",
     "noCodes": "없음 / none",
     "unknown": "모름 / unknown",
-    "reportTemplate": "[RaidBriefer 버그 신고 / Bug report]\n버전 / Version: v{version}\n게임 버전 / Game version: {game}\nWindows: {windows}\n알림 코드 / Alert codes: {codes}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files\n\n--- report.txt (최근 기록 / recent) ---\n{recent}",
+    "reportTemplate": "[RaidBriefer 버그 신고 / Bug report]\n버전 / Version: v{version}\n게임 버전 / Game version: {game}\nWindows: {windows}\n알림 코드 / Alert codes: {codes}\n게임 모드 / Game mode: {mode}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files\n\n--- report.txt (최근 기록 / recent) ---\n{recent}",
     "noLogFiles": "⚠ 게임 로그 파일은 올리지 마세요 (로그인 정보가 있어요). report.txt 는 올려도 돼요",
     "devTag": "개발용",
     "translationTitle": "번역 필요 {count}개",
@@ -500,7 +500,11 @@
     "home_done": "화면: 홈으로 돌아감",
     "home_other_tab": "화면: 홈으로 안 감 (다른 탭을 보는 중)",
     "home_not_auto": "화면: 홈으로 안 감 (자동으로 연 지도가 아님)",
-    "home_transit": "화면: 홈으로 안 감 (트랜짓, 다음 맵 기다림)"
+    "home_transit": "화면: 홈으로 안 감 (트랜짓, 다음 맵 기다림)",
+    "mode": "게임 모드: {mode}",
+    "mode_pve": "PvE",
+    "mode_pvp": "PvP",
+    "mode_season": "시즌"
   },
   "topbar": {
     "clockNight": "타르코프 게임 속 시각 (밤)",
