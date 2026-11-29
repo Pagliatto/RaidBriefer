@@ -1,10 +1,13 @@
 """tarkov.dev 공개 데이터가 지난번과 달라졌는지 보고, 달라졌으면 디스코드 관리자 채널에 요약을 보낸다.
 
 깃허브 Actions(.github/workflows/dev-data-watch.yml)가 하루 한 번 실행한다.
-보는 것: 퀘스트(추가·삭제·이름·목표 글·맵·개수·자리 수), 지도 표시(탈출구·트랜짓·BTR 정류장),
-보스 등장(맵마다 보스가 생기거나 빠짐·등장 구역 이름, 2026-11-29 콜론타이가 빠진 걸 놓쳐서 더함).
-아이템·은신처는 프로그램이 dev 를 그대로 보여 줘서 따로 할 일이 없으므로 보지 않는다.
-비교는 영어 원문으로만 한다 (번역 문구 수정까지 알리면 시끄러움).
+프로그램이 쓰는 dev 데이터는 모두 본다 (2026-11-29 사용자: 콜론타이가 빠진 걸 놓친 뒤 "우리가 쓰는 데이터는 다 알림").
+카드 위쪽 = 우리 할 일이 생길 수 있는 것: 퀘스트(추가·삭제·이름·목표 글·맵·개수·자리 수·준비물 아이템·FIR·열쇠·
+  자리 좌표·상인·레벨·퀘스트 맵·선행 퀘스트·위키 링크), 공식 한국어 목표 문장이 생기거나 없어짐, 지도 표시(탈출구·트랜짓·BTR 이름),
+  보스 등장, 지도 그림·층 설정(tarkov-dev 저장소 maps.json).
+카드 아래 '참고' = 프로그램이 저절로 따라가는 것: 탈출구 등 좌표 움직임, 블랙 디비전 등장, 잠긴 문·바닥 아이템·레이드 시간·맵 열쇠,
+  은신처 필요한 것, 상인·아이템 이름.
+글 비교는 영어 원문으로 한다 (한국어는 공식 문장이 있나 없나만: 번역 문구 수정까지 알리면 시끄러움). SPT·위키는 dev 가 아니라 안 봄.
 
 우리가 손으로 적은 보정(data/corrections.json)과 겹치는 변경은 카드 맨 위에 따로 모은다
 (dev 가 따라잡아 보정을 빼도 되는 것, 보정이 기대는 dev 값이 바뀐 것). 그래서 보스 등장 구역도 요약본에 담는다.
@@ -17,7 +20,7 @@
     --snapshot   지난 요약본을 읽고, 끝나면 새 요약본으로 덮어씀 (없으면 새로 만들고 알림은 안 보냄)
     --dry-run    디스코드로 보내지 않고 보낼 내용만 출력 (요약본은 덮어씀)
     --test       연결 확인용 시험 카드 한 장만 보냄 (dev 데이터를 받지 않고 요약본도 건드리지 않음)
-    --from-dir   인터넷 대신 폴더의 pve_tasks.json·pve_tasks_en.json·pve_maps.json·pve_maps_en.json 을 읽음 (내 PC 시험용)
+    --from-dir   인터넷 대신 폴더의 pve_<이름>.json (FILES·EXTRA_FILES) 과 map_views.json 을 읽음 (내 PC 시험용, 프로그램 cache 폴더 그대로)
     --corrections  보정 파일 경로 (기본: 이 저장소의 data/corrections.json, 시험용)
 
 환경 변수
@@ -26,9 +29,11 @@
 끝날 때 표준 출력 마지막 줄: changed=true / changed=false (Actions 가 요약본을 올릴지 정함)
 """
 import argparse
+import hashlib
 import json
 import math
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -36,6 +41,15 @@ from pathlib import Path
 
 BASE_URL = "https://json.tarkov.dev/pve"
 FILES = ("tasks", "tasks_en", "maps", "maps_en")
+# 프로그램이 쓰는 나머지 dev 데이터 (2026-11-29 사용자: 우리가 쓰는 데이터는 다 알림). 못 받아도 실행은 계속
+EXTRA_FILES = ("tasks_ko", "hideout", "hideout_en", "traders_en", "items_en")
+# 지도 그림·층·좌표 설정 (프로그램 map_views.py 와 같은 주소, json.tarkov.dev 와 다른 곳)
+VIEWS_URL = "https://raw.githubusercontent.com/the-hideout/tarkov-dev/main/src/data/maps.json"
+# 덧붙여 보는 칸 (요약본 맨 위). 그날 못 받았으면 지난 값을 그대로 이어 씀
+EXTRA_FIELDS = {"items": "아이템 이름", "traders": "상인 이름", "hideout": "은신처", "views": "지도 그림·층 설정"}
+REFERENCE = "참고 · "  # 이 머리말로 시작하는 묶음은 '저절로 반영되는 변화' (카드 아래쪽, 줄 수 적게)
+LINES_PER_REFERENCE = 5
+HANGUL = re.compile("[가-힣]")
 SNAPSHOT_VERSION = 1
 COLOR = 0x6FB3EC      # 카드 왼쪽 세로줄 색 (파랑: 릴리스 공지의 호박색과 구분)
 DESC_LIMIT = 4096     # 디스코드 카드 본문 최대 글자 수
@@ -45,21 +59,46 @@ MIN_KEEP_RATIO = 0.7
 CORRECTIONS = Path(__file__).resolve().parents[2] / "data" / "corrections.json"
 OVERLAP_TITLE = "⚠ 우리 보정과 겹치는 변경"
 # 나중에 요약본에 더한 칸 (옛 요약본에는 없음 → 그 칸은 비교하지 않고, 조용히 채워 넣음)
-ADDED_MAP_FIELDS = ("extract_ids", "spawns")
+#   맵: extract_ids·spawns·pos·raid·locks·loot·access / 퀘스트: trader·level·map·wiki·requires·trader_req·keys
+#   목표: items·fir·keys·pos·ko / 맨 위: items·traders·hideout·views (비교는 _both 로 두 쪽 다 있을 때만)
 
 
 # ---------- 받기 ----------
 
-def fetch(name):
-    req = urllib.request.Request(f"{BASE_URL}/{name}", headers={"User-Agent": "RaidBriefer-dev-data-watch (github actions)"})
+def _get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "RaidBriefer-dev-data-watch (github actions)"})
     with urllib.request.urlopen(req, timeout=120) as res:
-        return json.loads(res.read().decode("utf-8"))["data"]
+        return json.loads(res.read().decode("utf-8"))
+
+
+def fetch(name):
+    return _get(f"{BASE_URL}/{name}")["data"]
 
 
 def load_all(from_dir):
+    """꼭 필요한 FILES 는 못 받으면 실패. 덧붙여 보는 EXTRA_FILES·지도 설정은 못 받으면 None (그날 그 칸만 비교 안 함)."""
     if from_dir:
-        return {name: json.loads((Path(from_dir) / f"pve_{name}.json").read_text(encoding="utf-8")) for name in FILES}
-    return {name: fetch(name) for name in FILES}
+        folder = Path(from_dir)
+        data = {name: json.loads((folder / f"pve_{name}.json").read_text(encoding="utf-8")) for name in FILES}
+        for name in EXTRA_FILES:
+            path = folder / f"pve_{name}.json"
+            data[name] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        path = folder / "map_views.json"
+        data["views"] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        return data
+    data = {name: fetch(name) for name in FILES}
+    for name in EXTRA_FILES:
+        try:
+            data[name] = fetch(name)
+        except (OSError, ValueError, KeyError) as error:
+            print(f"{name} 를 받지 못함 → 오늘은 그 칸을 비교하지 않음 ({type(error).__name__})")
+            data[name] = None
+    try:
+        data["views"] = _get(VIEWS_URL)
+    except (OSError, ValueError) as error:
+        print(f"지도 설정(maps.json)을 받지 못함 → 오늘은 비교하지 않음 ({type(error).__name__})")
+        data["views"] = None
+    return data
 
 
 # ---------- 요약본 만들기 ----------
@@ -74,13 +113,105 @@ def _text(table, key):
     return value if isinstance(value, str) and value else str(key or "")
 
 
+def _ids(value):
+    """아이템·열쇠·퀘스트 id 모음 (문자열, {id}, 목록 안의 목록 모두). 정렬·중복 없음."""
+    found = set()
+    def walk(v):
+        if isinstance(v, str) and v:
+            found.add(v)
+        elif isinstance(v, dict):
+            walk(v.get("id") if "id" in v else v.get("task"))
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    walk(value)
+    return sorted(found)
+
+
+def _hash(value):
+    """긴 값(좌표 묶음 등)을 짧은 지문으로 (요약본을 작게: 바뀌었는지만 알면 됨)."""
+    return hashlib.sha1(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:10]
+
+
+def _points(value):
+    """값 안의 모든 좌표(x·y·z)를 0.1m 로 반올림해 모음 (위치 지문용)."""
+    found = []
+    def walk(v):
+        if isinstance(v, dict):
+            if all(type(v.get(k)) in (int, float) and math.isfinite(v[k]) for k in ("x", "y", "z")):
+                found.append([round(v["x"], 1), round(v["y"], 1), round(v["z"], 1)])
+            for x in v.values():
+                if isinstance(x, (dict, list)):
+                    walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    walk(value)
+    return sorted(found)
+
+
+def _names(table, suffix):
+    """번역 표에서 '<id> <suffix>' 줄만 골라 id → 이름."""
+    if not isinstance(table, dict):
+        return None
+    tail = f" {suffix}"
+    return {key[: -len(tail)]: value for key, value in table.items()
+            if isinstance(key, str) and key.endswith(tail) and isinstance(value, str)} or None
+
+
+def _hideout(stations, names):
+    """시설 → {name, levels: {레벨: [필요한 것 문자열]}}. 필요한 것: 아이템·개수·FIR, 다른 시설 레벨, 상인, 스킬, 짓는 시간."""
+    rows = stations.values() if isinstance(stations, dict) else stations if isinstance(stations, list) else []
+    result = {}
+    for station in rows:
+        if not isinstance(station, dict) or not station.get("id"):
+            continue
+        levels = {}
+        for level in _list(station.get("levels")):
+            if not isinstance(level, dict) or not isinstance(level.get("level"), int):
+                continue
+            needs = []
+            for r in _list(level.get("itemRequirements")):
+                if isinstance(r, dict):
+                    fir = bool((r.get("attributes") or {}).get("foundInRaid")) if isinstance(r.get("attributes"), dict) else False
+                    needs.append(f"item:{r.get('item')}:{r.get('count')}{':fir' if fir else ''}")
+            for r in _list(level.get("stationLevelRequirements")):
+                if isinstance(r, dict):
+                    needs.append(f"station:{r.get('station')}:{r.get('level')}")
+            for r in _list(level.get("traderRequirements")):
+                if isinstance(r, dict):
+                    needs.append(f"trader:{r.get('trader')}:{r.get('requirementType') or ''}{r.get('compareMethod') or ''}{r.get('value')}")
+            for r in _list(level.get("skillRequirements")):
+                if isinstance(r, dict):
+                    needs.append(f"skill:{r.get('name') or r.get('skill')}:{r.get('level')}")
+            needs.append(f"time:{level.get('constructionTime')}")
+            levels[str(level["level"])] = sorted(needs)
+        result[station["id"]] = {"name": _text(names, station.get("name")), "levels": levels}
+    return result or None
+
+
+def _views(views):
+    """지도 설정(maps.json): 맵 이름 → 지문 (그림 주소·좌표 변환·범위·층 높이 등 통째로)."""
+    rows = views if isinstance(views, list) else []
+    result = {}
+    for group in rows:
+        if isinstance(group, dict) and group.get("normalizedName"):
+            result[group["normalizedName"]] = _hash(group)
+    return result or None
+
+
 def build_snapshot(data):
     tasks = data["tasks"].get("tasks") if isinstance(data["tasks"], dict) else None
     maps = data["maps"].get("maps") if isinstance(data["maps"], dict) else None
     if not isinstance(tasks, dict) or not isinstance(maps, dict) or not tasks or not maps:
         raise SystemExit("dev 데이터 모양이 예상과 다름 (tasks·maps 가 비었거나 없음) → 요약본을 덮어쓰지 않음")
     task_en, map_en = data["tasks_en"], data["maps_en"]
+    task_ko = data.get("tasks_ko") if isinstance(data.get("tasks_ko"), dict) else None
     map_key = {m.get("id"): m.get("normalizedName") or m.get("id") for m in maps.values() if isinstance(m, dict)}
+
+    def map_of(value):
+        value = value.get("id") if isinstance(value, dict) else value
+        return str(map_key.get(value, value)) if value else ""
 
     quests = {}
     for task in tasks.values():
@@ -90,7 +221,7 @@ def build_snapshot(data):
         for o in _list(task.get("objectives")):
             if not isinstance(o, dict):
                 continue
-            objectives.append({
+            goal = {
                 "id": str(o.get("id") or ""),
                 "text": _text(task_en, o.get("description")),
                 "type": o.get("type") or "",
@@ -99,8 +230,31 @@ def build_snapshot(data):
                 "maps": sorted(str(map_key.get(m, m)) for m in _list(o.get("maps"))),
                 "spots": len(_list(o.get("zones"))) + len(_list(o.get("possibleLocations"))),
                 "exit": o.get("exitName") or "",
-            })
-        quests[task["id"]] = {"name": _text(task_en, task.get("name")), "objectives": objectives}
+                # 준비물로 쓰는 아이템 (제출·설치·마커·사용·무기·부품·착용·조립·퀘스트 아이템)
+                "items": _ids([o.get(k) for k in ("items", "markerItem", "useAny", "usingWeapon", "usingWeaponMods",
+                                                  "wearing", "item", "questItem")]),
+                "fir": bool(o.get("foundInRaid")),
+                "keys": _ids(o.get("requiredKeys")),
+                "pos": _hash(_points([o.get("zones"), o.get("possibleLocations")])),
+            }
+            if task_ko is not None:
+                # 게임 공식 한국어 문장이 있나 (생기면 우리 번역 ko_overrides 를 빼도 됨)
+                goal["ko"] = bool(HANGUL.search(task_ko.get(o.get("description")) or ""))
+            objectives.append(goal)
+        quests[task["id"]] = {
+            "name": _text(task_en, task.get("name")),
+            "objectives": objectives,
+            "trader": str(task.get("trader") or ""),  # id 로 둠 (이름 표를 못 받은 날에도 바뀐 걸로 안 보이게). 카드에서 이름으로
+            "level": task.get("minPlayerLevel") if isinstance(task.get("minPlayerLevel"), int) else None,
+            "map": map_of(task.get("map")),
+            "wiki": task.get("wikiLink") or "",
+            # 선행 퀘스트 (완료·실패 등 조건까지), 상인 조건
+            "requires": sorted(f"{(_ids(r.get('task')) or [''])[0]}:{','.join(sorted(map(str, _list(r.get('status')))))}"
+                               for r in _list(task.get("taskRequirements")) if isinstance(r, dict)),
+            "trader_req": sorted(f"{r.get('trader')}:{r.get('requirementType') or ''}{r.get('compareMethod') or ''}{r.get('value')}"
+                                 for r in _list(task.get("traderRequirements")) if isinstance(r, dict)),
+            "keys": _ids([n.get("keys") for n in _list(task.get("neededKeys")) if isinstance(n, dict)]),
+        }
 
     map_rows = {}
     for m in maps.values():
@@ -132,8 +286,32 @@ def build_snapshot(data):
             "extracts": sorted(f"{_text(map_en, e.get('name')) or '?'} ({e.get('faction') or '?'})" for e in _list(m.get("extracts")) if isinstance(e, dict)),
             "transits": sorted(_text(map_en, t.get("description")) for t in _list(m.get("transits")) if isinstance(t, dict)),
             "btr": sorted(_text(map_en, s.get("name")) for s in _list(m.get("btrStops")) if isinstance(s, dict)),
+            # 좌표 지문: 이름표 → 지문 (이름이 같은 것이 여러 개면 #2, #3)
+            "pos": _pos_table([(f"{_text(map_en, e.get('name')) or '?'} ({e.get('faction') or '?'})", e) for e in _list(m.get("extracts"))]
+                              + [(f"transit: {_text(map_en, t.get('description'))}", t) for t in _list(m.get("transits"))]
+                              + [(f"BTR: {_text(map_en, s.get('name'))}", s) for s in _list(m.get("btrStops"))]),
+            "raid": m.get("raidDuration") if isinstance(m.get("raidDuration"), (int, float)) else None,
+            "locks": [len(_list(m.get("locks"))), _hash([[l.get("lockType"), _ids(l.get("key")), _points(l)] for l in _list(m.get("locks")) if isinstance(l, dict)])],
+            "loot": [len(_list(m.get("lootLoose"))), _hash([[_ids(l.get("items")), _points(l)] for l in _list(m.get("lootLoose")) if isinstance(l, dict)])],
+            "access": _ids(m.get("accessKeys")),
         }
-    return {"version": SNAPSHOT_VERSION, "quests": quests, "maps": map_rows}
+    snapshot = {"version": SNAPSHOT_VERSION, "quests": quests, "maps": map_rows}
+    # 덧붙여 보는 칸: 못 받은 날은 None → main 이 지난 값을 이어 씀
+    snapshot["items"] = _names(data.get("items_en"), "Name")
+    snapshot["traders"] = _names(data.get("traders_en"), "Nickname")
+    snapshot["hideout"] = _hideout(data.get("hideout"), data.get("hideout_en")) if data.get("hideout") else None
+    snapshot["views"] = _views(data.get("views"))
+    return snapshot
+
+
+def _pos_table(rows):
+    table, seen = {}, {}
+    for label, value in rows:
+        if not isinstance(value, dict):
+            continue
+        seen[label] = seen.get(label, 0) + 1
+        table[label if seen[label] == 1 else f"{label} #{seen[label]}"] = _hash(_points(value))
+    return table
 
 
 # ---------- 비교 ----------
@@ -158,11 +336,40 @@ def _by_id(objectives):
     return rows
 
 
-def diff_quest(old, new):
-    """한 퀘스트에서 달라진 점을 짧은 말로. 없으면 빈 목록."""
+def _both(old, new, field):
+    """두 쪽 모두 그 칸이 있을 때만 비교 (옛 요약본에 없던 칸은 건너뜀)."""
+    return field in old and field in new
+
+
+def _id_changes(before, after, names, limit=3):
+    """id 목록 두 개 → '+이름, -이름' (이름 표가 없으면 id)."""
+    came = [names.get(i, i) for i in after if i not in before]
+    gone = [names.get(i, i) for i in before if i not in after]
+    parts = [f"+{n}" for n in came[:limit]] + [f"-{n}" for n in gone[:limit]]
+    more = len(came) + len(gone) - len(parts)
+    return ", ".join(parts) + (f" 외 {more}" if more > 0 else "")
+
+
+def diff_quest(old, new, items=None, traders=None):
+    """한 퀘스트에서 달라진 점을 짧은 말로. 없으면 빈 목록. items·traders = id → 이름 (카드에 이름으로 보이게)."""
+    items, traders = items or {}, traders or {}
     notes = []
     if old.get("name") != new.get("name"):
         notes.append(f"이름 「{old.get('name')}」 → 「{new.get('name')}」")
+    if _both(old, new, "trader") and old["trader"] != new["trader"]:
+        notes.append(f"상인 {traders.get(old['trader'], old['trader'])} → {traders.get(new['trader'], new['trader'])}")
+    if _both(old, new, "level") and old["level"] != new["level"]:
+        notes.append(f"레벨 {old['level']}→{new['level']}")
+    if _both(old, new, "map") and old["map"] != new["map"]:
+        notes.append(f"퀘스트 맵 {old['map'] or '없음'}→{new['map'] or '없음'}")
+    if _both(old, new, "wiki") and old["wiki"] != new["wiki"]:
+        notes.append("위키 링크 바뀜")
+    if _both(old, new, "requires") and old["requires"] != new["requires"]:
+        notes.append("선행 퀘스트 바뀜")
+    if _both(old, new, "trader_req") and old["trader_req"] != new["trader_req"]:
+        notes.append("상인 조건 바뀜")
+    if _both(old, new, "keys") and old["keys"] != new["keys"]:
+        notes.append(f"맵 열쇠 {_id_changes(old['keys'], new['keys'], items)}")
     old_goals, new_goals = _by_id(old.get("objectives")), _by_id(new.get("objectives"))
     added = [g for key, g in new_goals.items() if key not in old_goals]
     removed = [g for key, g in old_goals.items() if key not in new_goals]
@@ -170,7 +377,7 @@ def diff_quest(old, new):
         notes.append(f"목표 추가 {len(added)} ({added[0]['text'][:60]})")
     if removed:
         notes.append(f"목표 삭제 {len(removed)} ({removed[0]['text'][:60]})")
-    changed = {"text": 0, "maps": 0, "count": 0, "spots": [], "other": 0}
+    changed = {"text": 0, "maps": 0, "count": 0, "spots": [], "other": 0, "items": [], "fir": 0, "keys": 0, "pos": 0}
     for key, new_goal in new_goals.items():
         old_goal = old_goals.get(key)
         if not old_goal:
@@ -185,6 +392,16 @@ def diff_quest(old, new):
             changed["spots"].append(f"{old_goal.get('spots')}→{new_goal.get('spots')}")
         if any(old_goal.get(k) != new_goal.get(k) for k in ("type", "optional", "exit")):
             changed["other"] += 1
+        if _both(old_goal, new_goal, "items") and old_goal["items"] != new_goal["items"]:
+            changed["items"].append(_id_changes(old_goal["items"], new_goal["items"], items, 2))
+        if _both(old_goal, new_goal, "fir") and old_goal["fir"] != new_goal["fir"]:
+            changed["fir"] += 1
+        if _both(old_goal, new_goal, "keys") and old_goal["keys"] != new_goal["keys"]:
+            changed["keys"] += 1
+        # 자리 수가 바뀌면 좌표도 당연히 바뀌므로, 수가 같은데 자리만 움직인 것만 셈
+        if (_both(old_goal, new_goal, "pos") and old_goal["pos"] != new_goal["pos"]
+                and old_goal.get("spots") == new_goal.get("spots")):
+            changed["pos"] += 1
     if changed["text"]:
         notes.append(f"목표 글 바뀜 {changed['text']}")
     if changed["maps"]:
@@ -195,6 +412,14 @@ def diff_quest(old, new):
         notes.append("자리 수 " + ", ".join(changed["spots"][:4]))
     if changed["other"]:
         notes.append(f"종류·선택·탈출구 바뀜 {changed['other']}")
+    if changed["items"]:
+        notes.append(f"준비물 아이템 바뀜 {len(changed['items'])} ({changed['items'][0]})")
+    if changed["fir"]:
+        notes.append(f"FIR 조건 바뀜 {changed['fir']}")
+    if changed["keys"]:
+        notes.append(f"목표 열쇠 바뀜 {changed['keys']}")
+    if changed["pos"]:
+        notes.append(f"목표 자리 좌표 움직임 {changed['pos']}")
     return notes
 
 
@@ -241,24 +466,43 @@ def diff_bosses(old_m, new_m):
     return lines
 
 
+def _table(snapshot, field):
+    value = snapshot.get(field)
+    return value if isinstance(value, dict) else {}
+
+
 def diff(old, new):
-    """달라진 점을 묶음별 줄 목록으로: [(제목, [줄, ...]), ...]. 없으면 빈 목록."""
+    """달라진 점을 묶음별 줄 목록으로: [(제목, [줄, ...]), ...]. 없으면 빈 목록.
+    앞쪽은 우리 할 일이 생길 수 있는 것, REFERENCE 로 시작하는 묶음은 프로그램이 저절로 따라가는 것 (참고)."""
     groups = []
+    items = {**_table(old, "items"), **_table(new, "items")}
+    traders = {**_table(old, "traders"), **_table(new, "traders")}
     old_q, new_q = old.get("quests") or {}, new.get("quests") or {}
     added = [new_q[k]["name"] for k in new_q if k not in old_q]
     removed = [old_q[k]["name"] for k in old_q if k not in new_q]
-    edited = []
+    edited, korean = [], []
     for key, quest in new_q.items():
         if key in old_q:
-            notes = diff_quest(old_q[key], quest)
+            notes = diff_quest(old_q[key], quest, items, traders)
             if notes:
                 edited.append(f"{quest['name']}: " + " · ".join(notes))
+            # 게임 공식 한국어 목표 문장이 생기거나 없어짐 (우리 번역 ko_overrides 를 빼거나 다시 넣을 신호)
+            before = {g.get("id"): g.get("ko") for g in _list(old_q[key].get("objectives")) if "ko" in g}
+            after = {g.get("id"): g.get("ko") for g in _list(quest.get("objectives")) if "ko" in g}
+            came = sum(1 for i, ko in after.items() if ko and before.get(i) is False)
+            gone = sum(1 for i, ko in after.items() if ko is False and before.get(i))
+            if came:
+                korean.append(f"{quest['name']}: 공식 한국어 목표 {came}개 생김 → 우리 번역을 빼도 되는지 확인")
+            if gone:
+                korean.append(f"{quest['name']}: 공식 한국어 목표 {gone}개 없어짐 → 우리 번역이 필요한지 확인")
     if added:
         groups.append(("새 퀘스트", sorted(added)))
     if removed:
         groups.append(("사라진 퀘스트", sorted(removed)))
     if edited:
         groups.append(("바뀐 퀘스트", sorted(edited)))
+    if korean:
+        groups.append(("공식 한국어", sorted(korean)))
 
     old_m, new_m = old.get("maps") or {}, new.get("maps") or {}
     map_lines = []
@@ -280,7 +524,124 @@ def diff(old, new):
     boss_lines = diff_bosses(old_m, new_m)
     if boss_lines:
         groups.append(("보스 등장", boss_lines))
+    view_lines = diff_views(old.get("views"), new.get("views"), new_m)
+    if view_lines:
+        groups.append(("지도 그림·층 설정", view_lines))
+
+    # ---- 참고: 프로그램이 저절로 따라가는 변화 ----
+    for title, lines in (("지도 좌표", diff_positions(old_m, new_m)),
+                         ("블랙 디비전 등장", diff_black_division(old_m, new_m)),
+                         ("맵 기타 (잠긴 문·바닥 아이템·레이드 시간·맵 열쇠)", diff_map_misc(old_m, new_m, items)),
+                         ("은신처", diff_hideout(old.get("hideout"), new.get("hideout"), items, traders)),
+                         ("상인 이름", diff_names(old.get("traders"), new.get("traders"))),
+                         ("아이템 이름", diff_names(old.get("items"), new.get("items")))):
+        if lines:
+            groups.append((REFERENCE + title, lines))
     return groups
+
+
+def diff_views(old, new, maps):
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return []
+    def name(key):
+        return (maps.get(key) or {}).get("name") or key
+    lines = [f"{name(k)}: 새 지도 설정" for k in sorted(set(new) - set(old))]
+    lines += [f"{name(k)}: 지도 설정이 사라짐" for k in sorted(set(old) - set(new))]
+    lines += [f"{name(k)}: 지도 그림·좌표 변환·층 설정이 바뀜 → 지도 탭·층 보정 확인" for k in sorted(set(old) & set(new)) if old[k] != new[k]]
+    return lines
+
+
+def diff_positions(old_m, new_m):
+    """이름이 같은 탈출구·트랜짓·BTR 정류장의 좌표가 움직였는지 (이름이 생기고 없어지는 건 '지도 표시' 묶음)."""
+    lines = []
+    for key in sorted(set(old_m) & set(new_m)):
+        if not _both(old_m[key], new_m[key], "pos"):
+            continue
+        before, after = old_m[key]["pos"] or {}, new_m[key]["pos"] or {}
+        moved = sorted(label for label in set(before) & set(after) if before[label] != after[label])
+        if moved:
+            lines.append(f"{new_m[key]['name']}: 좌표 움직임 {len(moved)} ({', '.join(moved[:3])})")
+    return lines
+
+
+def diff_black_division(old_m, new_m):
+    lines = []
+    for key in sorted(set(old_m) & set(new_m)):
+        before = {zone: mobs.get("blackDivision") for zone, mobs in (old_m[key].get("spawns") or {}).items() if "blackDivision" in mobs}
+        after = {zone: mobs.get("blackDivision") for zone, mobs in (new_m[key].get("spawns") or {}).items() if "blackDivision" in mobs}
+        if "spawns" not in old_m[key] or before == after:
+            continue
+        parts = [f"+{z}" for z in sorted(set(after) - set(before))[:3]] + [f"-{z}" for z in sorted(set(before) - set(after))[:3]]
+        recount = [z for z in set(before) & set(after) if before[z] != after[z]]
+        if recount:
+            parts.append(f"자리 수 바뀜 {len(recount)}")
+        lines.append(f"{new_m[key]['name']}: 등장 구역 " + ", ".join(parts))
+    return lines
+
+
+def diff_map_misc(old_m, new_m, items):
+    lines = []
+    for key in sorted(set(old_m) & set(new_m)):
+        before, after, notes = old_m[key], new_m[key], []
+        if _both(before, after, "raid") and before["raid"] != after["raid"]:
+            notes.append(f"레이드 시간 {before['raid']}→{after['raid']}분")
+        for field, label in (("locks", "잠긴 문"), ("loot", "바닥 아이템 자리")):
+            if _both(before, after, field) and before[field] != after[field]:
+                notes.append(f"{label} {before[field][0]}→{after[field][0]}" if before[field][0] != after[field][0] else f"{label} 바뀜")
+        if _both(before, after, "access") and before["access"] != after["access"]:
+            notes.append(f"맵 입장 열쇠 {_id_changes(before['access'], after['access'], items)}")
+        if notes:
+            lines.append(f"{after['name']}: " + " · ".join(notes))
+    return lines
+
+
+def diff_hideout(old, new, items, traders):
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return []
+    def label(need):
+        kind, _, rest = need.partition(":")
+        if kind == "item":
+            item, _, count = rest.partition(":")
+            return f"{items.get(item, item)} ×{count}"
+        if kind == "station":
+            station, _, level = rest.partition(":")
+            return f"{(new.get(station) or old.get(station) or {}).get('name', station)} Lv{level}"
+        if kind == "trader":
+            trader, _, cond = rest.partition(":")
+            return f"{traders.get(trader, trader)} {cond}"
+        return need
+    lines = [f"{new[k]['name']}: 새 시설" for k in sorted(set(new) - set(old))]
+    lines += [f"{old[k]['name']}: 시설이 사라짐" for k in sorted(set(old) - set(new))]
+    for k in sorted(set(old) & set(new)):
+        before, after = old[k].get("levels") or {}, new[k].get("levels") or {}
+        for level in sorted(set(before) | set(after), key=lambda x: int(x) if x.isdigit() else 0):
+            if level not in before:
+                lines.append(f"{new[k]['name']} Lv{level}: 새 레벨")
+            elif level not in after:
+                lines.append(f"{new[k]['name']} Lv{level}: 레벨이 사라짐")
+            elif before[level] != after[level]:
+                came = [label(n) for n in after[level] if n not in before[level]]
+                gone = [label(n) for n in before[level] if n not in after[level]]
+                parts = [f"+{n}" for n in came[:3]] + [f"-{n}" for n in gone[:3]]
+                lines.append(f"{new[k]['name']} Lv{level}: " + ", ".join(parts))
+    return lines
+
+
+def diff_names(old, new):
+    """id → 이름 표 두 개: 새로 생김·없어짐·이름 바뀜 (개수 + 예시)."""
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return []
+    came = sorted(new[k] for k in set(new) - set(old))
+    gone = sorted(old[k] for k in set(old) - set(new))
+    renamed = sorted(f"{old[k]} → {new[k]}" for k in set(old) & set(new) if old[k] != new[k])
+    lines = []
+    if came:
+        lines.append(f"새로 생김 {len(came)} ({', '.join(came[:3])})")
+    if gone:
+        lines.append(f"없어짐 {len(gone)} ({', '.join(gone[:3])})")
+    if renamed:
+        lines.append(f"이름 바뀜 {len(renamed)} ({', '.join(renamed[:2])})")
+    return lines
 
 
 def read_corrections(path):
@@ -443,6 +804,17 @@ def overlap(old, new, corrections):
     return lines
 
 
+def carry_over(old, new):
+    """덧붙여 보는 칸을 그날 못 받았거나(None) 크게 줄었으면 지난 값을 이어 씀. 못 받은 칸 이름 목록을 돌려줌."""
+    missing = []
+    for field, label in EXTRA_FIELDS.items():
+        before, after = old.get(field), new.get(field)
+        if isinstance(before, dict) and before and (not isinstance(after, dict) or len(after) < len(before) * MIN_KEEP_RATIO):
+            new[field] = before
+            missing.append(label)
+    return missing
+
+
 def looks_broken(old, new):
     """dev 가 잠깐 빈 데이터를 내보낸 것 같으면 이유를 돌려줌 (그날은 알리기만 하고 요약본은 그대로 둠)."""
     for field, label in (("quests", "퀘스트"), ("maps", "맵")):
@@ -458,17 +830,25 @@ def build_payload(groups, warning=""):
     parts = []
     if warning:
         parts.append(f"⚠ {warning}")
-    for title, lines in groups:
-        shown = [f"• {line[:300]}" for line in lines[:LINES_PER_GROUP]]
-        if len(lines) > LINES_PER_GROUP:
-            shown.append(f"…외 {len(lines) - LINES_PER_GROUP}개")
-        parts.append(f"**{title} {len(lines)}**\n" + "\n".join(shown))
+    # 중요한 묶음 먼저, 참고 묶음은 구분선 아래에 줄 수를 적게 (글자 수가 넘치면 참고부터 잘림)
+    important = [g for g in groups if not g[0].startswith(REFERENCE)]
+    reference = [g for g in groups if g[0].startswith(REFERENCE)]
+    for index, (title, lines) in enumerate(important + reference):
+        is_reference = title.startswith(REFERENCE)
+        if is_reference and index == len(important):
+            parts.append("── 참고: 프로그램이 저절로 따라가는 변화 ──")
+        limit = LINES_PER_REFERENCE if is_reference else LINES_PER_GROUP
+        shown = [f"• {line[:300]}" for line in lines[:limit]]
+        if len(lines) > limit:
+            shown.append(f"…외 {len(lines) - limit}개")
+        parts.append(f"**{title[len(REFERENCE):] if is_reference else title} {len(lines)}**\n" + "\n".join(shown))
     description = "\n\n".join(parts)
     if len(description) > DESC_LIMIT:
         description = description[: DESC_LIMIT - 1].rstrip() + "…"
+    title = "tarkov.dev 데이터가 바뀌었어요" + (" (참고만)" if groups and not important and not warning else "")
     return {
         "embeds": [{
-            "title": "tarkov.dev 데이터가 바뀌었어요",
+            "title": title,
             "description": description,
             "color": COLOR,
             "footer": {"text": "RaidBriefer · dev data watch (PvE)"},
@@ -587,6 +967,7 @@ def main():
         return
 
     warning = looks_broken(old, new)
+    missing = carry_over(old, new)
     groups = [] if warning else diff(old, new)
     if not warning:
         corrections = read_corrections(args.corrections)
@@ -599,8 +980,8 @@ def main():
             if lines:
                 groups.insert(0, (OVERLAP_TITLE, lines))
     if not warning and not groups:
-        # 옛 요약본에 없던 칸(보스 등장 구역 등)은 알림 없이 채워 둠 → 다음부터 비교됨
-        if any(field not in row for row in old["maps"].values() for field in ADDED_MAP_FIELDS):
+        # 옛 요약본에 없던 칸(보스 등장 구역·좌표 지문 등)은 알림 없이 채워 둠 → 다음부터 비교됨
+        if new != old:
             save()
             print("바뀐 것 없음 (요약본에 새 칸을 채움)")
             print("changed=true")
@@ -608,6 +989,8 @@ def main():
         print("바뀐 것 없음")
         print("changed=false")
         return
+    if missing and not warning:
+        groups.append((REFERENCE + "받지 못한 데이터", [f"{label}: 오늘은 받지 못해 비교하지 않았어요" for label in missing]))
 
     deliver(build_payload(groups, warning), args.dry_run)
     # 알림을 보낸 뒤에만 기준을 바꿈 (보내기에 실패하면 내일 다시 알림). 고장으로 보이는 날은 기준을 그대로
