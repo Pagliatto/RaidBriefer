@@ -81,7 +81,7 @@
     "settingsTitle": "Version",
     "settingsCurrent": "RaidBriefer {current}",
     "settingsLatest": "You're on the latest version.",
-    "settingsNew": "New version {latest} is available. You can update from the notice at the top.",
+    "settingsNew": "New version {latest} is available.",
     "settingsUnknown": "Couldn't check for the latest version. (check your internet connection)",
     "settingsPrivacy": "On startup and when you press the button below, it only asks GitHub for the latest version. No records or personal data are sent.",
     "checkNow": "Check for updates",

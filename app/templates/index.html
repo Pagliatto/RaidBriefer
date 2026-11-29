@@ -425,6 +425,8 @@
         <span id="update-status"></span><br>
         {{ t('update.settingsPrivacy') }}</p>
       <div class="settings-actions">
+        <!-- 새 버전이 있으면 상단 안내를 거치지 않고 여기서 바로 업데이트 (update.js) -->
+        <button type="button" class="primary" id="update-apply-settings" hidden>{{ t('update.apply') }}</button>
         <button type="button" id="update-check">{{ t('update.checkNow') }}</button>
       </div>
       <p class="settings-result" id="update-check-result" role="status"></p>
