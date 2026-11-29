@@ -31,7 +31,10 @@ JS_OTHER_PLACES = frozenset({"unknown", "leaflet", "browser"})
 JS_TABS = frozenset({"home", "quest", "story", "hideout", "map"})  # 오류가 났을 때 열려 있던 탭
 # 미리 정해 둔 오류 문장의 짧은 이름 (문장 자체는 받지 않음, errors.js HINTS 와 같은 목록)
 JS_HINTS = frozenset({"resize-loop", "invalid-latlng", "map-not-ready", "invalid-bounds", "map-container", "script-error"})
-KINDS = {"start", "stop", "unclean", "game_on", "game_off", "map_in", "map_out", "alert_on", "alert_off", "error"}
+KINDS = {"start", "stop", "unclean", "game_on", "game_off", "map_in", "map_out", "alert_on", "alert_off", "error", "home"}
+# 레이드가 끝난 뒤 화면이 홈으로 돌아갔는지 (map.js onGameState, 이슈 53: 로비인데 지도에 남음).
+# wait = 60초 기다림 시작, cancel = 매칭 취소라 바로, done = 홈으로 감, other_tab·not_auto·transit = 안 간 이유
+HOME_STEPS = frozenset({"wait", "cancel", "done", "other_tab", "not_auto", "transit"})
 
 # 파일에서 다시 읽을 때 칸마다 허용하는 모양 (손상·손으로 고친 파일의 경로·원문이 report.txt 로 나가지 않게)
 FIELD_RULES = {
@@ -41,7 +44,7 @@ FIELD_RULES = {
     "map": re.compile(r"[\w -]{1,40}"),  # normalizedName, 없으면 이름(띄어쓰기 가능)
 }
 # 정해진 목록에 있는 값만 남기는 칸 (목록 밖이면 그 칸만 버리고 줄은 남김)
-FIELD_LISTS = {"tab": JS_TABS, "hint": JS_HINTS}
+FIELD_LISTS = {"tab": JS_TABS, "hint": JS_HINTS, "step": HOME_STEPS}
 
 _lock = threading.Lock()
 _save_lock = threading.Lock()  # 같은 임시 파일을 두 일꾼이 동시에 쓰지 않게
@@ -125,6 +128,8 @@ def _clean_entry(entry) -> dict | None:
             clean[field] = value
     if clean["kind"] == "error" and not ("code" in clean and "type" in clean):
         return None
+    if clean["kind"] == "home" and "step" not in clean:
+        return None
     return clean
 
 
@@ -179,6 +184,8 @@ def _line(entry: dict, lang: str) -> str:
         text = i18n.t("report.start", lang, version=entry.get("version") or "?")
     elif kind == "map_in":
         text = i18n.t("report.map_in", lang, map=entry.get("map") or "?")
+    elif kind == "home":
+        text = i18n.t(f"report.home_{entry.get('step')}", lang)
     else:
         text = i18n.t(f"report.{kind}", lang)
     return f"{stamp}  {text}"
@@ -279,6 +286,14 @@ def _record(code: str, name: str, **extra) -> None:
         print(f"[report] {code} ({name})", file=sys.stderr)  # i18n-ok 개발용 콘솔
     except Exception:
         pass
+
+
+def record_home(step) -> bool:
+    """레이드가 끝난 뒤 홈으로 돌아가기 한 단계 (정해진 목록의 값만, 아니면 안 적음)"""
+    if not (isinstance(step, str) and step in HOME_STEPS):
+        return False
+    add("home", step=step)
+    return True
 
 
 # ---------- 알림함용 ----------

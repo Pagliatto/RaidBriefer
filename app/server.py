@@ -525,6 +525,15 @@ def api_report_js_error():
     return jsonify({"code": code})
 
 
+@app.post("/api/report/home")
+def api_report_home():
+    """레이드가 끝난 뒤 홈으로 돌아가기 기록 (map.js): {"step": 정해진 목록의 값} 만"""
+    body = request.get_json(silent=True)
+    if not (isinstance(body, dict) and report_log.record_home(body.get("step"))):
+        return jsonify({"error": i18n.t("server.badRequest")}), 400
+    return jsonify({"ok": True})
+
+
 @app.post("/api/report/open-folder")
 def api_report_open_folder():
     """알림함 [파일 위치 열기]: 탐색기에서 report.txt 를 골라 둔 채로 연다"""

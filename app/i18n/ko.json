@@ -494,7 +494,13 @@
     "map_in": "맵 들어감: {map}",
     "map_out": "맵 나옴",
     "alert_on": "알림 켜짐: {code}",
-    "alert_off": "알림 꺼짐: {code}"
+    "alert_off": "알림 꺼짐: {code}",
+    "home_wait": "화면: 60초 뒤 홈으로 돌아갈 준비",
+    "home_cancel": "화면: 매칭 취소, 바로 홈으로 돌아갈 준비",
+    "home_done": "화면: 홈으로 돌아감",
+    "home_other_tab": "화면: 홈으로 안 감 (다른 탭을 보는 중)",
+    "home_not_auto": "화면: 홈으로 안 감 (자동으로 연 지도가 아님)",
+    "home_transit": "화면: 홈으로 안 감 (트랜짓, 다음 맵 기다림)"
   },
   "topbar": {
     "clockNight": "타르코프 게임 속 시각 (밤)",

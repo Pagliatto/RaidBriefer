@@ -3126,7 +3126,16 @@ async function showTransition(title, text, action) {
   }
 }
 
+// 레이드가 끝난 뒤 홈으로 돌아가기를 report.txt 에 한 줄씩 (이슈 53: 로비인데 지도에 남음, 원인 찾기용)
+// 값은 report_log.py HOME_STEPS 목록만. 실패해도 화면 동작에는 영향 없음
+function reportHome(step) {
+  fetch("/api/report/home", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ step }),
+  }).catch(() => {});
+}
+
 // ---------- 게임 상태가 바뀌면 자동 전환 (topbar.js 의 game-state 알림) ----------
+let homeWatch = false; // 레이드(로딩 포함)를 봤고, 그 끝을 아직 기록하지 않음 → 레이드 끝마다 한 번만 적음
 function onGameState(s) {
   if (mapEditor.active) return;
   updateMeForState(s);
@@ -3134,6 +3143,7 @@ function onGameState(s) {
   const previousGuideRaid = mapUI.guideRaid;
   updateGuideRaid(s, inRaid);
   if (inRaid) {
+    homeWatch = true;
     clearTimeout(mapUI.lobbyTimer);
     mapUI.lobbyTimer = null;
     if (mapUI.autoMapId === s.map_id && currentTab() === "map" && previousGuideRaid === mapUI.guideRaid) {
@@ -3159,20 +3169,32 @@ function onGameState(s) {
   }
   // 트랜짓(로그에 'PVE transit hop')이면 서버가 느려도 새 맵이 나올 때까지 지도 그대로
   if (s.transit) {
+    // 레이드 끝을 막 봤거나, 이미 걸어 둔 60초 기다림을 트랜짓이 늦게 와서 멈추는 경우 (Codex 114 #1)
+    const stopped = homeWatch || !!mapUI.lobbyTimer;
     clearTimeout(mapUI.lobbyTimer);
     mapUI.lobbyTimer = null;
+    homeWatch = false;
+    if (stopped) reportHome("transit");
     return;
   }
   // 레이드가 끝남: 트랜짓 줄이 늦게 올 수도 있으니 잠깐 기다렸다가 로비로
   // 매칭 취소는 트랜짓이 아니니 기다리지 않고 바로 로비로
   if (s.cancelled && mapUI.lobbyTimer) clearTimeout(mapUI.lobbyTimer), (mapUI.lobbyTimer = null);
+  const ended = homeWatch;
+  homeWatch = false;
   if (mapUI.autoMapId && !mapUI.lobbyTimer) {
     mapUI.lobbyTimer = setTimeout(() => {
       mapUI.lobbyTimer = null;
       mapUI.autoMapId = null;
-      if (currentTab() !== "map") return; // 사용자가 다른 화면을 보고 있으면 그대로
-      showTransition(t("map.lobby"), t("map.returning"), async () => goTab("home"));
+      if (currentTab() !== "map") { reportHome("other_tab"); return; } // 사용자가 다른 화면을 보고 있으면 그대로
+      showTransition(t("map.lobby"), t("map.returning"), async () => {
+        goTab("home");
+        reportHome("done");
+      });
     }, s.cancelled ? 0 : LOBBY_WAIT_MS);
+    if (ended) reportHome(s.cancelled ? "cancel" : "wait"); // 매칭 취소는 기다리지 않고 바로 (Codex 114 #2)
+  } else if (ended && !mapUI.autoMapId) {
+    reportHome("not_auto");
   }
 }
 window.addEventListener("game-state", (e) => onGameState(e.detail));

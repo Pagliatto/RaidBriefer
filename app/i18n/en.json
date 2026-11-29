@@ -494,7 +494,13 @@
     "map_in": "Entered map: {map}",
     "map_out": "Left map",
     "alert_on": "Alert on: {code}",
-    "alert_off": "Alert off: {code}"
+    "alert_off": "Alert off: {code}",
+    "home_wait": "Screen: returning to Home in 60 s",
+    "home_cancel": "Screen: matching cancelled, returning to Home now",
+    "home_done": "Screen: returned to Home",
+    "home_other_tab": "Screen: stayed (another tab was open)",
+    "home_not_auto": "Screen: stayed (map was not opened automatically)",
+    "home_transit": "Screen: stayed (transit, waiting for next map)"
   },
   "topbar": {
     "clockNight": "Tarkov in-game time (night)",
