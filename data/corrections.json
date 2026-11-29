@@ -1611,18 +1611,6 @@
         "from": "game",
         "checked": "2026-11-26"
       }
-    },
-    "streets-of-tarkov": {
-      "ZoneClimova_boss": {
-        "kind": "boss",
-        "note": "position set in editor",
-        "y": 8.57,
-        "zone": "ZoneClimova",
-        "x": -143.8,
-        "z": -31.6,
-        "from": "game",
-        "checked": "2026-11-26"
-      }
     }
   },
   "quest_spots": {
