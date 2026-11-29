@@ -50,7 +50,7 @@
 
 **Home · Quests**
 - Home: what to collect, where to go (tasks per map), what to bring for each task on the selected map (bring all / gear up / just go), boss spawn chances. Pick quests for this raid and the map shows only those
-- Quests: accepted and completed quests are picked up from the game log automatically; filter by map tag; wiki link beside each name
+- Quests: accepted and completed quests are picked up from the game log automatically; filter by map tag; search by name, trader, objective or item; wiki link beside each name
 - Prestige is detected and progress starts fresh
 
 **Hideout · Storyline**
