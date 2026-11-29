@@ -21,7 +21,7 @@ DIST = BUILD / "dist"
 NAME = "RaidBriefer"
 
 # 배포 폴더에 들어가면 안 되는 것 (혹시 몰라 한 번 더 검사)
-FORBIDDEN = ("user_data", "cache", ".env", "progress.json", "settings.json", "window.json")
+FORBIDDEN = ("user_data", "cache", ".env", "progress.json", "progress-pvp.json", "progress-season.json", "settings.json", "window.json")
 
 README_TXT = """RaidBriefer — Escape from Tarkov PvE 비공식 도우미
 

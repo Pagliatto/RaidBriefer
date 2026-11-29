@@ -2,7 +2,7 @@
 
 - 데이터: tarkov.dev 은신처 (json.tarkov.dev/pve/hideout + 한국어 이름)
 - 시설 레벨과 재료 '모았음' 체크는 사용자가 직접 (건설 기록은 게임 로그에 남지 않음)
-  저장: user_data/progress.json 의 hideout / hideout_got (프레스티지 때 같이 비워짐)
+  저장: 진행 기록(PvE 는 user_data/progress.json, progress.py)의 hideout / hideout_got (프레스티지 때 같이 비워짐)
 - 합계는 '다음 레벨만' (사용자 결정)
 """
 

@@ -3,8 +3,11 @@
 - handed : 제출한 아이템            {"퀘스트id|아이템": true}
 - goals  : 해낸 목표 (직접 체크)     {"퀘스트id|목표id": true} (목표 id 없는 직접 적은 목표는 "#순서")
 - story  : 단계별 완료 {"단계id!": "done"}, 갈림길 {"챕터id@갈림길id": "선택지id"}
-- 저장 위치: user_data/progress.json  (사람마다 다르니 Git에는 올리지 않음)
+- 저장 위치: 게임 모드마다 따로 (사람마다 다르니 Git에는 올리지 않음, docs/notes/game-modes.md)
+  - PvE: user_data/progress.json (옛 버전과 같은 파일·같은 모양. 이름을 바꾸지 않음: 옛 버전으로 되돌려도 기록이 그대로 보이게)
+  - PvP: user_data/progress-pvp.json, 시즌: user_data/progress-season.json (옛 버전은 모르는 파일이라 무시)
 - 프레스티지를 새로 하면 퀘스트와 스토리가 모두 초기화되므로 체크도 전부 비운다.
+  지금은 PvE 만 (로그의 PvE 프레스티지). PvP·시즌 초기화는 다음 단계(plans.md ②)
 """
 
 import json
@@ -15,7 +18,8 @@ from pathlib import Path
 from app import paths, quest_log, settings
 
 USER_DIR = paths.USER_DIR
-PROGRESS_FILE = USER_DIR / "progress.json"
+PROGRESS_FILE = USER_DIR / "progress.json"  # PvE 기록 (이름 그대로)
+MODES = ("pve", "pvp", "season")  # map_watch.current_mode / report_log.GAME_MODES 와 같은 이름
 KINDS = ("handed", "story", "hidden", "added", "gap_ok", "hideout", "hideout_got", "goals")
 # hideout    : 은신처 시설 레벨 {"시설id": 레벨(숫자)} (없으면 기본: 창고 1·약해 보이는 벽 1, 나머지 0)
 # hideout_got: 은신처 재료 '모았음' {"시설id|레벨|아이템id": true}
@@ -24,6 +28,14 @@ KINDS = ("handed", "story", "hidden", "added", "gap_ok", "hideout", "hideout_got
 # added : 처음 설정에서 직접 추가한 '진행 중' 퀘스트 {"퀘스트id": true} (로그가 지워졌을 때 메우기)
 
 _AUTO_PRESTIGE = object()
+
+
+def mode_file(mode: str = "pve") -> Path:
+    """게임 모드의 기록 파일. 모르는 모드는 오류 (다른 모드 파일에 잘못 쓰지 않게)"""
+    if mode not in MODES:
+        raise ValueError(f"unknown game mode: {mode!r}")  # i18n-ok 개발용 오류
+    # 부를 때마다 계산 (시험 도구가 USER_DIR·PROGRESS_FILE 을 바꿔 끼울 수 있게)
+    return PROGRESS_FILE if mode == "pve" else USER_DIR / f"progress-{mode}.json"
 
 _lock = threading.Lock()  # 동시에 두 곳에서 저장해도 파일이 안 깨지게
 
@@ -52,8 +64,13 @@ def _valid_saved(data: dict) -> bool:
                        for key, value in data[kind].items())) for kind in KINDS)
 
 
-def _read(prestige=_AUTO_PRESTIGE) -> dict:
-    data = settings.read_saved(PROGRESS_FILE, _valid_saved)
+def _read(prestige=_AUTO_PRESTIGE, mode: str = "pve") -> dict:
+    data = settings.read_saved(mode_file(mode), _valid_saved)
+    if mode != "pve":
+        # PvP·시즌 프레스티지·초기화는 아직 판단하지 않음 (plans.md ②). 기록은 그대로 둔다
+        for kind in KINDS:
+            data.setdefault(kind, {})
+        return data
     # 완전한 조회에서 확인한 더 최근 PvE 프레스티지만 자동 초기화한다.
     # 호출자가 넘긴 기준도 재확인하여 오래된 응답이나 불완전 조회로 저장값을 바꾸지 않는다.
     confirmed, complete = quest_log.prestige_status()
@@ -76,43 +93,50 @@ def _read(prestige=_AUTO_PRESTIGE) -> dict:
     return data
 
 
-def _write(data: dict) -> None:
-    settings.write_saved(PROGRESS_FILE, data)  # 순간 잠금 재시도·실패 알림(SAVE-02)
+def _write(data: dict, mode: str = "pve") -> None:
+    settings.write_saved(mode_file(mode), data)  # 순간 잠금 재시도·실패 알림(SAVE-02)
 
 
-def get_many(kinds, *, prestige=_AUTO_PRESTIGE) -> dict:
+def get_many(kinds, *, prestige=_AUTO_PRESTIGE, mode: str = "pve") -> dict:
     """한 번 읽은 진행 기록과 프레스티지 기준을 여러 종류가 함께 쓴다."""
     with _lock:
-        data = _read(prestige)
+        data = _read(prestige, mode)
         return {kind: data[kind] for kind in kinds}
 
 
-def get(kind: str) -> dict:
+def get(kind: str, *, mode: str = "pve") -> dict:
     """체크 목록 하나 (kind = handed 또는 story)"""
-    return get_many((kind,))[kind]
+    return get_many((kind,), mode=mode)[kind]
 
 
-def set_check(kind: str, key: str, value) -> dict:
+def set_check(kind: str, key: str, value, *, mode: str = "pve") -> dict:
     """값을 저장하고(비어 있거나 False·0이면 지움), 바뀐 목록을 돌려준다.
     value: True/False (체크), 문자열 (스토리 완료·갈림길), 숫자 (은신처 레벨)"""
-    return set_checks(kind, {key: value})
+    return set_checks(kind, {key: value}, mode=mode)
 
 
-def set_checks(kind: str, changes: dict) -> dict:
+def set_checks(kind: str, changes: dict, *, mode: str = "pve") -> dict:
     """여러 체크를 같은 잠금 안에서 읽고 한 번에 저장한다 (빈 값은 삭제)."""
     with _lock:
-        data = _read()
+        data = _read(mode=mode)
         for key, value in changes.items():
             if value:
                 data[kind][key] = value
             else:
                 data[kind].pop(key, None)
-        _write(data)
+        _write(data, mode)
         return data[kind]
 
 
-def reset_all() -> None:
-    """전체 초기화: 사용자가 체크한 모든 기록을 비움 (숨김·제출·목표·스토리·직접 추가·은신처 등)"""
+def reset_all(*, mode: str = "pve") -> None:
+    """전체 초기화: 그 모드에서 사용자가 체크한 모든 기록을 비움 (숨김·제출·목표·스토리·직접 추가·은신처 등).
+    다른 모드의 기록은 건드리지 않는다"""
+    if mode != "pve":
+        with _lock:
+            path = mode_file(mode)
+            settings.read_for_reset(path, _valid_saved)  # 손상 파일은 지금처럼 broken 백업을 남김 (잠김이면 오류로 멈춤)
+            _write({kind: {} for kind in KINDS}, mode)
+        return
     with _lock:
         # 손상 파일은 broken 백업이 있을 때만 새로 쓴다. 잠김·백업 실패는 지금처럼 덮지 않는다.
         # 손상(백업 있음)이면 None → 이전 기록 없이. 정상이면 그대로 읽은 값 (_read 는 로그 조회까지 해서 쓰지 않음)
