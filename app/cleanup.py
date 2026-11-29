@@ -103,7 +103,7 @@ def clean_all() -> None:
     """켤 때 부름. 어떤 오류가 나도 프로그램 시작을 막지 않는다."""
     try:
         clean_temp_files()
-        for stem in ("settings", "progress", "report"):
+        for stem in ("settings", "progress", "progress-pvp", "progress-season", "report"):  # progress-* = 게임 모드별 기록
             prune_broken(stem)
     except Exception:
         pass
