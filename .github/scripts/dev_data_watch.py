@@ -309,7 +309,9 @@ def build_snapshot(data):
     snapshot["hideout"] = _hideout(data.get("hideout"), data.get("hideout_en")) if data.get("hideout") else None
     snapshot["views"] = _views(data.get("views"))
     # 그날 못 받은 덧붙인 데이터 (main 이 꺼내서 지난 값을 이어 쓰고 카드에 알림. 요약본에는 저장 안 함)
-    snapshot["_missing"] = [label for name, label in MISSING_LABELS.items() if data.get(name) is None]
+    # 받긴 했어도 쓸 수 없는 모양(빈 표·목록 대신 다른 것)도 못 받은 것으로 → 지난 값을 이어 씀
+    snapshot["_missing"] = [label for name, label in MISSING_LABELS.items()
+                            if not (isinstance(data.get(name), list if name == "views" else dict) and data.get(name))]
     return snapshot
 
 
@@ -462,31 +464,41 @@ def _boss_zones(row):
     return result
 
 
-def _map_bosses(old_row, new_row):
-    """두 요약본의 그 맵 보스 목록. 둘 다 'bosses' 칸(등장 구역이 비어도 포함)이 있으면 그것,
-    한쪽이라도 옛 요약본이면 둘 다 '등장 구역이 있는 보스'로 (섞어 비교하면 없던 변화가 생긴 것처럼 보임). 못 보면 None."""
-    if isinstance(old_row.get("bosses"), list) and isinstance(new_row.get("bosses"), list):
-        return set(old_row["bosses"]), set(new_row["bosses"])
+def _boss_presence(old_row, new_row):
+    """그 맵에서 보스가 생기거나 빠졌는지: {보스: "added" | "removed"}, 그리고 두 쪽 등장 구역 표. 못 보면 None.
+    'bosses' 칸(맵 보스 목록, 등장 구역이 비어도 포함 = 프로그램 valid_bosses)이 있는 쪽은 그것으로,
+    옛 요약본 쪽은 '등장 구역이 있는 보스'로 봄. 옛 쪽에서 구역이 없던 보스는 몰랐던 것이라 '생김'으로 치지 않음
+    (새 쪽에 구역까지 생겼을 때만). 보스가 목록에 남고 구역만 비면 '빠짐'이 아니라 등장 구역 변화."""
     before, after = _boss_zones(old_row), _boss_zones(new_row)
-    return None if before is None or after is None else (set(before), set(after))
+    if before is None or after is None:
+        return None
+    old_has, new_has = isinstance(old_row.get("bosses"), list), isinstance(new_row.get("bosses"), list)
+    old_list = set(old_row["bosses"]) if old_has else set(before)
+    new_list = set(new_row["bosses"]) if new_has else set(after)
+    changes = {}
+    for mob in old_list | new_list:
+        if mob in old_list and mob not in new_list:
+            changes[mob] = "removed"
+        elif mob not in old_list and mob in new_list and (old_has or mob in after):
+            changes[mob] = "added"
+    return changes, before, after
 
 
 def diff_bosses(old_m, new_m):
     """맵마다 보스가 생기거나 빠졌는지, 등장 구역 이름이 바뀌었는지 (자리 수 변화는 시끄러워서 안 봄)."""
     lines = []
     for key in sorted(set(old_m) & set(new_m)):
-        before, after = _boss_zones(old_m[key]), _boss_zones(new_m[key])
-        lists = _map_bosses(old_m[key], new_m[key])
-        if before is None or after is None or lists is None:
+        presence = _boss_presence(old_m[key], new_m[key])
+        if presence is None:
             continue
-        old_list, new_list = lists
+        changes, before, after = presence
         name = new_m[key]["name"]
         def zones(table, mob):
             return ", ".join(sorted(table.get(mob, ()))[:3]) or "없음"
-        for mob in sorted(old_list | new_list | set(before) | set(after)):
-            if mob not in old_list and mob in new_list:
+        for mob in sorted(set(changes) | set(before) | set(after)):
+            if changes.get(mob) == "added":
                 lines.append(f"{name}: 보스 생김 {mob} (구역 {zones(after, mob)})")
-            elif mob in old_list and mob not in new_list:
+            elif changes.get(mob) == "removed":
                 lines.append(f"{name}: 보스 빠짐 {mob} (구역 {zones(before, mob)})")
             elif before.get(mob, set()) != after.get(mob, set()):
                 before.setdefault(mob, set())
@@ -780,11 +792,11 @@ def overlap(old, new, corrections):
         # 직접 찍은 자리(manual_N)는 dev 구역 이름과 상관없음. 대신 프로그램은 dev 가 그 맵 보스 목록에서 뺀 보스의
         # 자리를 그리지 않으므로(map_views valid_bosses), 보스가 맵에서 빠지거나 다시 생기는 것만 봄
         manual = {mob for name, bosses in ours.items() if name.startswith("manual_") for mob in bosses}
-        old_bosses, new_bosses = _map_bosses(pair[0], pair[1]) or (set(), set())
+        changes = (_boss_presence(pair[0], pair[1]) or ({},))[0]
         for mob in sorted(manual):
-            if mob in old_bosses and mob not in new_bosses:
+            if changes.get(mob) == "removed":
                 lines.append(f"{pair[1]['name']} 보스 {mob}: dev 맵 보스 목록에서 빠짐 → 우리가 찍은 자리도 안 보임, 보정을 지울지 확인")
-            elif mob not in old_bosses and mob in new_bosses:
+            elif changes.get(mob) == "added":
                 lines.append(f"{pair[1]['name']} 보스 {mob}: dev 맵 보스 목록에 다시 생김 → 우리가 찍은 자리가 다시 보임, 겹치는지 확인")
         for name, bosses in ours.items():
             if name.startswith("manual_"):
