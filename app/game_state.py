@@ -133,6 +133,7 @@ def _note_process(running: bool | None) -> None:
 def _watch_process() -> None:
     while True:
         _note_process(is_game_running())
+        report_log.note_mode(map_watch.current_mode())  # 신고용 기록: 게임 모드를 처음 알았을 때·바뀔 때
         time.sleep(3)
 
 

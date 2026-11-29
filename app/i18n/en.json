@@ -469,7 +469,7 @@
     "errorType": "Type: {type}",
     "noCodes": "없음 / none",
     "unknown": "모름 / unknown",
-    "reportTemplate": "[RaidBriefer 버그 신고 / Bug report]\n버전 / Version: v{version}\n게임 버전 / Game version: {game}\nWindows: {windows}\n알림 코드 / Alert codes: {codes}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files\n\n--- report.txt (최근 기록 / recent) ---\n{recent}",
+    "reportTemplate": "[RaidBriefer 버그 신고 / Bug report]\n버전 / Version: v{version}\n게임 버전 / Game version: {game}\nWindows: {windows}\n알림 코드 / Alert codes: {codes}\n게임 모드 / Game mode: {mode}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files\n\n--- report.txt (최근 기록 / recent) ---\n{recent}",
     "noLogFiles": "⚠ Do not upload game log files (they contain login info). report.txt is safe to upload",
     "devTag": "Dev",
     "translationTitle": "{count} need translation",
@@ -500,7 +500,11 @@
     "home_done": "Screen: returned to Home",
     "home_other_tab": "Screen: stayed (another tab was open)",
     "home_not_auto": "Screen: stayed (map was not opened automatically)",
-    "home_transit": "Screen: stayed (transit, waiting for next map)"
+    "home_transit": "Screen: stayed (transit, waiting for next map)",
+    "mode": "Game mode: {mode}",
+    "mode_pve": "PvE",
+    "mode_pvp": "PvP",
+    "mode_season": "Seasonal"
   },
   "topbar": {
     "clockNight": "Tarkov in-game time (night)",

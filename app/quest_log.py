@@ -455,6 +455,23 @@ def mode_timeline(folder: Path, *, _signature=None, _cache=None) -> tuple:
         return cache["timeline"]
 
 
+def request_mode(line: str) -> str | None:
+    """서버 요청 줄 하나의 게임 모드: "pve" / "pvp" / "season", 판단에 안 쓰는 줄이면 None.
+    서버 주소로 나눈다: gw-pve = PvE, gw-pvp-season = 시즌, gw-pvp = PvP (docs/notes/game-modes.md).
+    모드 고르기 요청(/client/game/mode)은 항상 PvP 주소로 가므로 뺀다 (mode_timeline 과 같음)"""
+    if "Request HTTPS" not in line:
+        return None
+    request = _MODE_REQUEST.search(line)
+    if not request or request[2].rstrip("/.,") == "/client/game/mode":
+        return None
+    host = request[1]
+    if host.startswith("gw-pve"):
+        return "pve"
+    if host.startswith("gw-pvp-season"):
+        return "season"
+    return "pvp"
+
+
 def is_pve(timeline: tuple, when: datetime | None) -> bool:
     if when is None:
         return True
