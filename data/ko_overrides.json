@@ -1879,5 +1879,33 @@
   "69e559bf4b53b554a2779130": {
     "en": "Install the hacking device in the central control station room on Icebreaker",
     "ko": "쇄빙선(Icebreaker)의 중앙 통제실에 해킹 장치 설치하기"
+  },
+  "6a763e19bd8de85aeadb9ae9": {
+    "en": "Extract from Lighthouse through the Armored Train while wearing a Kirasa-N or NFM THOR CRV body armor",
+    "ko": "[BNTI \"Kirasa-N\" 방탄복] 또는 [NFM THOR Concealable Reinforced Vest 방탄복]을 착용한 상태로 등대(Lighthouse)에서 장갑 열차로 탈출하기"
+  },
+  "6a763f75f576e81b8e6b8f67": {
+    "en": "Plant the first Wi-Fi Camera at the smuggler train platform on Lighthouse",
+    "ko": "등대(Lighthouse) 밀수꾼 기차역 승강장에 첫 번째 [WI-FI 카메라] 설치하기"
+  },
+  "6a763f7f1ededcaf200ca692": {
+    "en": "Plant the second Wi-Fi Camera at the smuggler train platform on Lighthouse",
+    "ko": "등대(Lighthouse) 밀수꾼 기차역 승강장에 두 번째 [WI-FI 카메라] 설치하기"
+  },
+  "6a763f8ad239ab959b01b406": {
+    "en": "Plant the third Wi-Fi Camera at the Woods transit on Lighthouse",
+    "ko": "등대(Lighthouse)에서 삼림(Woods)으로 가는 지역 이동(트랜짓) 근처에 세 번째 [WI-FI 카메라] 설치하기"
+  },
+  "6a7644d7cd5859d2bae67b94": {
+    "en": "Locate and mark the first Rogue stash at the abandoned island village with an MS2000 Marker on Lighthouse",
+    "ko": "등대(Lighthouse)의 버려진 섬 마을에서 첫 번째 로그 은닉처를 찾아 [MS2000 마커] 설치하기"
+  },
+  "6a7644e7e4bd2d87892d3cfb": {
+    "en": "Locate and mark the second Rogue stash at the abandoned island village with an MS2000 Marker on Lighthouse",
+    "ko": "등대(Lighthouse)의 버려진 섬 마을에서 두 번째 로그 은닉처를 찾아 [MS2000 마커] 설치하기"
+  },
+  "6a7644f49281c8eb4d773659": {
+    "en": "Locate and mark the Rogue stash at the grotto with an MS2000 Marker on Lighthouse",
+    "ko": "등대(Lighthouse)의 동굴에서 로그 은닉처를 찾아 [MS2000 마커] 설치하기"
   }
 }

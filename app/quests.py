@@ -276,7 +276,6 @@ def _objectives_and_prep(task: dict, task_tr, item_tr, quest_items: dict, overri
             # 무기·착용은 개수 의미가 없어서 1개로 센다
             add("무기", _item_names(o.get("usingWeapon"), item_tr))
             add("무기", _item_names(o.get("usingWeaponMods"), item_tr))
-            add("착용", _item_names(o.get("wearing"), item_tr))
         elif kind == "buildWeapon":
             add("무기", _item_names([o.get("item")], item_tr))
         elif kind == "giveItem":
@@ -286,6 +285,8 @@ def _objectives_and_prep(task: dict, task_tr, item_tr, quest_items: dict, overri
         elif kind == "plantQuestItem":
             qi = quest_items.get(o.get("questItem"), {})
             add("가져가기", task_tr(qi.get("name", "")) if qi else "", count)
+        # 착용 조건은 사살 말고 다른 목표에도 붙음 (예: A Familiar Face... 의 탈출 목표, 2026-11-29)
+        add("착용", _item_names(o.get("wearing"), item_tr))
 
         # 목표마다 필요한 열쇠도 그 목표에 남김 → 지도 번호 핀·말풍선에 열쇠 표시 (2026-11-28)
         objective_keys = []
