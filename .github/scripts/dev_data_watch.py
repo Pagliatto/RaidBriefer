@@ -39,6 +39,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+# 데이터 종류: pve (PvE) / regular (PvP·시즌, 2026-11-30 모드 3개 지원). --mode 로 고름
+MODE = "pve"
+MODE_NAMES = {"pve": "PvE", "regular": "PvP"}
 BASE_URL = "https://json.tarkov.dev/pve"
 FILES = ("tasks", "tasks_en", "maps", "maps_en")
 # 프로그램이 쓰는 나머지 dev 데이터 (2026-11-29 사용자: 우리가 쓰는 데이터는 다 알림). 못 받아도 실행은 계속
@@ -81,9 +84,9 @@ def load_all(from_dir):
     """꼭 필요한 FILES 는 못 받으면 실패. 덧붙여 보는 EXTRA_FILES·지도 설정은 못 받으면 None (그날 그 칸만 비교 안 함)."""
     if from_dir:
         folder = Path(from_dir)
-        data = {name: json.loads((folder / f"pve_{name}.json").read_text(encoding="utf-8")) for name in FILES}
+        data = {name: json.loads((folder / f"{MODE}_{name}.json").read_text(encoding="utf-8")) for name in FILES}
         for name in EXTRA_FILES:
-            path = folder / f"pve_{name}.json"
+            path = folder / f"{MODE}_{name}.json"
             data[name] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
         path = folder / "map_views.json"
         data["views"] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
@@ -711,7 +714,9 @@ def overlap(old, new, corrections):
     old_m, new_m = old.get("maps") or {}, new.get("maps") or {}
 
     # 1) 퀘스트 보정 (dev 에 없던 퀘스트를 채운 것, 번호 연결 same_as, 준비물 덧붙이기 prep_add)
-    for quest_id, entry in _entries(corrections, "quests").items():
+    # 퀘스트 보정은 프로그램이 PvE 화면에서만 씀 → PvP 카드에서는 보지 않음 (지도·위치 보정 2)~ 는 모든 모드라 그대로)
+    quest_entries = _entries(corrections, "quests") if MODE == "pve" else {}
+    for quest_id, entry in quest_entries.items():
         targets = [quest_id]
         if isinstance(entry.get("same_as"), str) and entry["same_as"] != quest_id:
             targets.append(entry["same_as"])
@@ -920,13 +925,14 @@ def build_payload(groups, warning=""):
             break
     if len(description) > DESC_LIMIT:
         description = description[: DESC_LIMIT - 1].rstrip() + "…"
-    title = "tarkov.dev 데이터가 바뀌었어요" + (" (참고만)" if groups and not important and not warning else "")
+    title = (f"[{MODE_NAMES[MODE]}] " if MODE != "pve" else "") + "tarkov.dev 데이터가 바뀌었어요" + (
+        " (참고만)" if groups and not important and not warning else "")
     return {
         "embeds": [{
             "title": title,
             "description": description,
             "color": COLOR,
-            "footer": {"text": "RaidBriefer · dev data watch (PvE)"},
+            "footer": {"text": f"RaidBriefer · dev data watch ({MODE_NAMES[MODE]})"},
         }],
         # @everyone 같은 멘션이 울리지 않게 (dev 글에 섞여 있어도)
         "allowed_mentions": {"parse": []},
@@ -940,7 +946,7 @@ def test_payload():
             "title": "연결 확인 (시험 카드)",
             "description": "tarkov.dev 데이터가 바뀌면 이 채널에 알림이 와요. 지금은 바뀐 것이 없어도 보낸 시험이에요.",
             "color": COLOR,
-            "footer": {"text": "RaidBriefer · dev data watch (PvE)"},
+            "footer": {"text": f"RaidBriefer · dev data watch ({MODE_NAMES[MODE]})"},
         }],
         "allowed_mentions": {"parse": []},
     }
@@ -1062,7 +1068,11 @@ def main():
     parser.add_argument("--from-dir")
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--corrections", default=str(CORRECTIONS))
+    parser.add_argument("--mode", choices=sorted(MODE_NAMES), default="pve")
     args = parser.parse_args()
+    global MODE, BASE_URL
+    MODE = args.mode
+    BASE_URL = f"https://json.tarkov.dev/{MODE}"
     sys.stdout.reconfigure(encoding="utf-8")
 
     if args.test:
