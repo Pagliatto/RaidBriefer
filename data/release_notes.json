@@ -357,5 +357,22 @@
       "The three Lighthouse quests newly added to tarkov.dev show their objectives in Korean, and wear requirements appear in the prep list",
       "Removed Kollontay's spawn zone from the Streets of Tarkov map since he was removed from the game"
     ]
+  },
+  "2.0.0": {
+    "date": "2026-11-30",
+    "ko": [
+      "PvP·시즌 모드도 지원해요: 게임 로그로 지금 모드를 알아채서 퀘스트·은신처·체크 기록을 모드마다 따로 보여 줘요 (기본은 PvE, PvP·시즌은 이상한 점이 있으면 알려 주세요)",
+      "상단바에 PvE · PvP · Season 이 보이고, 모드마다 화면 색이 바뀌어요 (PvE 민트, PvP 구리, 시즌 보라)",
+      "PvP·시즌에 처음 들어가면 그 모드의 처음 설정을 한 번 물어봐요",
+      "지도: 다른 층에 있는 퀘스트 번호 핀과 스토리 표시가 더 잘 보여요",
+      "데이터에 없는 퀘스트는 신고용 기록(report.txt)에 번호가 자동으로 남아요"
+    ],
+    "en": [
+      "PvP and Seasonal modes are now supported: the current mode is read from the game logs, and quests, hideout and saved checks are kept per mode (made for PvE first; please report anything odd in PvP or Seasonal)",
+      "The top bar shows PvE · PvP · Season, and the app color follows the mode (PvE mint, PvP copper, Season purple)",
+      "The first time you play PvP or Seasonal, a short first-time setup for that mode appears",
+      "Map: quest number pins and story marks on other floors are easier to see",
+      "Quests missing from the data are noted with their number in report.txt for bug reports"
+    ]
   }
 }

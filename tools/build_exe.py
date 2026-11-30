@@ -23,7 +23,7 @@ NAME = "RaidBriefer"
 # 배포 폴더에 들어가면 안 되는 것 (혹시 몰라 한 번 더 검사)
 FORBIDDEN = ("user_data", "cache", ".env", "progress.json", "progress-pvp.json", "progress-season.json", "settings.json", "window.json")
 
-README_TXT = """RaidBriefer — Escape from Tarkov PvE 비공식 도우미
+README_TXT = """RaidBriefer — Escape from Tarkov 비공식 도우미 (기본은 PvE, PvP·시즌도 지원)
 
 실행: RaidBriefer.exe 를 더블클릭하세요.
   - 처음 실행할 때 'Windows의 PC 보호' 창이 뜨면 [추가 정보] → [실행] 을 누르세요.
@@ -46,7 +46,7 @@ Records: the user_data folder in this folder (move the whole folder to keep them
 Updates: a notice appears in the program; click "Update now". Keep the user_data folder.
 If it won't start after an update: download it again and overwrite this folder. user_data (your records) stays.
 Info and bug reports: https://github.com/Pagliatto/RaidBriefer
-Unofficial fan tool, not affiliated with Battlestate Games.
+Made for PvE, with PvP and Seasonal support. Unofficial fan tool, not affiliated with Battlestate Games.
 """
 
 
@@ -59,7 +59,7 @@ def version_file(version: str) -> Path:
   kids=[
     StringFileInfo([StringTable('040904B0', [
       StringStruct('CompanyName', 'Pagliatto'),
-      StringStruct('FileDescription', 'RaidBriefer {version} - Escape from Tarkov PvE companion (unofficial)'),
+      StringStruct('FileDescription', 'RaidBriefer {version} - Escape from Tarkov companion (unofficial, PvE / PvP / Seasonal)'),
       StringStruct('FileVersion', '{version}'),
       StringStruct('InternalName', 'RaidBriefer'),
       StringStruct('LegalCopyright', 'MIT License - github.com/Pagliatto/RaidBriefer'),
