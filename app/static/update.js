@@ -246,7 +246,15 @@ async function tryOpenWhatsNew() {
     const versions = (ui.currentOnly ? [ui.info.notes] : ui.info.versions || [])
       .filter((notes) => notes && Array.isArray(notes.lines) && notes.lines.length);
     if (!versions.length) return;
-    document.getElementById("whats-new-title").textContent = t("whatsNew.title", { version: ui.info.version });
+    // 큰 소식 먼저 (2026-11-30 사용자: v2.0.0 바로 뒤 v2.0.1 이 나와 큰 배포가 접힌 칸에 묻힘).
+    // 안 본 버전 중 가장 새 '기능 버전'(마지막 칸 0)이 창의 주인공, 그보다 새 수정 버전은 아래 '그 뒤 고친 것'에 작게,
+    // 더 옛 버전은 지금처럼 접음. 기능 버전이 없으면(수정만) 지금과 같음. 설정의 업데이트 기록은 그대로
+    const isFeature = (notes) => /^\d+\.\d+(\.0)?$/.test(notes.version);
+    const mainIndex = Math.max(0, versions.findIndex(isFeature));
+    const main = versions[mainIndex];
+    const fixes = versions.slice(0, mainIndex);       // 주인공보다 새 수정 버전 (새 것부터)
+    const earlierVersions = versions.slice(mainIndex + 1);
+    document.getElementById("whats-new-title").textContent = t("whatsNew.title", { version: main.version });
     const makeList = (lines) => {
       const list = el("ul", "whats-new-list");
       list.append(...lines.map((line) => {
@@ -259,11 +267,17 @@ async function tryOpenWhatsNew() {
       return list;
     };
     const content = document.getElementById("whats-new-list");
-    content.replaceChildren(makeList(versions[0].lines));
-    if (versions.length > 1) {
+    content.replaceChildren(makeList(main.lines));
+    if (fixes.length) {
+      const box = el("section", "whats-new-fixes");
+      box.append(el("h3", "", t("whatsNew.laterFixes", { versions: fixes.map((notes) => "v" + notes.version).join(" · ") })),
+        makeList(fixes.flatMap((notes) => notes.lines)));
+      content.append(box);
+    }
+    if (earlierVersions.length) {
       const earlier = el("details", "whats-new-earlier");
-      earlier.append(el("summary", "", t("whatsNew.earlier", { n: versions.length - 1 })));
-      for (const notes of versions.slice(1)) {
+      earlier.append(el("summary", "", t("whatsNew.earlier", { n: earlierVersions.length })));
+      for (const notes of earlierVersions) {
         earlier.append(el("h3", "", "v" + notes.version), makeList(notes.lines));
       }
       content.append(earlier);

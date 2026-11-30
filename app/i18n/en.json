@@ -590,6 +590,7 @@
   "whatsNew": {
     "title": "What's new in v{version}",
     "earlier": "Changes in earlier versions ({n})",
+    "laterFixes": "Fixed since then ({versions})",
     "ok": "OK",
     "brightness": "Open brightness settings"
   },
