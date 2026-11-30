@@ -51,9 +51,9 @@ def _objective_text(key: str, task_tr, overrides: dict) -> dict:
     return {"text": original, "needs_translation": True}
 
 
-# PvE에서 맵 정리 (지도 구분값 기준)
+# 맵 정리 (지도 구분값 기준, PvE·PvP·시즌 모두 같음)
 # - 오염된 공장/연구소는 이벤트 맵이라 뺀다
-# - 그라운드 제로 21+ 는 레벨 구분용(PvP/시즌용)이라 PvE에서는 같은 맵
+# - 그라운드 제로 21+ 는 입장 레벨만 다른 같은 지도라 모든 모드에서 그라운드 제로로 합친다 (2026-11-30 사용자)
 # - 튜토리얼: tarkov.dev가 일반 그라운드 제로를 튜토리얼로 잘못 적은 경우가 있어서
 #   (예: 타르코프의 저격수 - 파트 1) 빼지 않고 그라운드 제로로 합친다
 # - 야간 공장: 공장과 같은 맵으로 합치고, 야간에만 되는 퀘스트는 달 표시
@@ -594,7 +594,7 @@ def build() -> dict:
     overrides = _load_overrides()
 
     groups = {"진행 중": [], "완료": [], "실패": []}
-    prestige = quest_log.last_prestige()
+    prestige = quest_log.mode_reset()  # 지금 화면 게임 모드의 마지막 초기화 (PvE 는 프레스티지)
     events = quest_log.read_quest_events(since=prestige or datetime.min)
     saved = progress.get_many(("added", "gap_ok"), prestige=prestige)
     status = quest_log.status_from_events(events)

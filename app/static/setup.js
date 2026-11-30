@@ -36,7 +36,7 @@ async function setupRequest(body) {
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, status: res.status, data: await res.json() };
 }
 
 // 1단계: 지금 저장된 위치가 맞으면 그대로, 아니면 모든 드라이브에서 자동으로 찾기
@@ -75,12 +75,22 @@ async function setupCheckTyped() {
   }
 }
 
-function openSetup() {
+// mode: 지금 보여 주는 게임 모드 (안 주면 상단바가 받은 모드). PvP·시즌을 처음 볼 때는 설치 위치(1단계)는 이미 정했으니 2단계부터
+function openSetup(mode = null, gameDirOk = false) {
+  mode = mode || (typeof topbar !== "undefined" && topbar.state?.view_mode) || "pve";
   document.body.classList.add("in-setup");
   setupUI.root.hidden = false;
   setupUI.fromGap = false;
-  showSetupPage(1);
-  setupFindGame(false);
+  setupUI.mode = mode;  // 끝낼 때 이 모드로 저장 (도중에 모드가 바뀌면 서버가 거절 → 새로고침)
+  const newMode = mode !== "pve";
+  setupUI.get("setup-mode-note").hidden = !newMode;
+  if (newMode) setupUI.get("setup-mode-note").textContent = t("setup.modeNote", { mode: t(`report.mode_${mode}`) });
+  if (newMode && gameDirOk) {
+    openSetupQuests();
+  } else {
+    showSetupPage(1);
+    setupFindGame(false);
+  }
 }
 
 async function finishSetup() {
@@ -91,14 +101,17 @@ async function finishSetup() {
       const res = await fetch("/api/log-gap/ok", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: gap }),
+        body: JSON.stringify({ ids: gap, mode: setupUI.mode }),
       });
+      if (res.status === 409) throw Object.assign(new Error((await res.json()).error), { modeChanged: true });
       if (!res.ok) throw new Error(t("common.saveFailedShort"));
     }
-    const saved = await setupRequest({ setup_done: true });
+    const saved = await setupRequest({ setup_done: true, mode: setupUI.mode });
+    if (saved.status === 409) throw Object.assign(new Error(saved.data.error), { modeChanged: true });
     if (!saved.ok) throw new Error(saved.data.error || t("common.saveFailedShort"));
   } catch (error) {
     alert(error.message || t("common.saveFailedShort"));
+    if (error.modeChanged) location.reload();  // 바뀐 모드로 다시 (그 모드의 처음 설정이 필요하면 다시 뜸)
     return;
   }
   setupUI.root.hidden = true;
@@ -122,7 +135,7 @@ setupUI.get("setup-game-dir").addEventListener("keydown", (e) => {
   try {
     const { ok, data } = await setupRequest(null);
     if (!ok) throw new Error(data.error || t("common.saveFailedShort"));
-    if (!data.setup_done) openSetup();
+    if (!data.setup_done) openSetup(data.view_mode, data.check?.ok);
     await loadWhatsNew();
   } catch (error) {
     // 서버 연결이 안 되면 평소 화면 그대로 (상단바·퀘스트 쪽에서 오류 안내)
@@ -132,7 +145,7 @@ setupUI.get("setup-game-dir").addEventListener("keydown", (e) => {
 // ⚙ 설정 창의 [처음 설정 다시 하기]
 document.getElementById("settings-setup").addEventListener("click", () => {
   document.getElementById("settings").close();
-  openSetup();
+  openSetup();  // [처음 설정 다시 하기]는 늘 1단계부터
 });
 
 // ---------- 2단계: 진행 중인 퀘스트 확인 + 빠진 것 추가 ----------

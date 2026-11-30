@@ -353,6 +353,7 @@
     "Technical": "기술층"
   },
   "setup": {
+    "modeNote": "{mode} 모드는 처음이에요. 이 모드의 진행 상황을 한 번 확인해 주세요.",
     "finding": "설치 위치를 찾는 중…",
     "found": "찾았어요. {message}",
     "notFound": "자동으로 찾지 못했어요.",
@@ -522,6 +523,7 @@
   "server": {
     "savedDataFailed": "기존 진행·설정 파일을 읽을 수 없어 저장을 중단했어요. 원본을 보존했으니 파일을 복구한 뒤 다시 시도해 주세요.",
     "savedWriteFailed": "기록을 저장하지 못했어요. 폴더 권한이나 읽기 전용 파일 때문일 수 있어요.",
+    "modeChanged": "설정을 여는 동안 게임 모드가 바뀌었어요. 화면을 새로 불러올게요.",
     "badRequest": "잘못된 요청이에요.",
     "questsFailed": "퀘스트 정보를 불러오지 못했어요 ({code})",
     "catalogFailed": "퀘스트 목록을 불러오지 못했어요 ({code})",

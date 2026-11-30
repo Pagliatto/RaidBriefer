@@ -96,26 +96,37 @@ def _write(data: dict, mode: str = "pve") -> None:
     settings.write_saved(mode_file(mode), data)  # 순간 잠금 재시도·실패 알림(SAVE-02)
 
 
-def get_many(kinds, *, prestige=_AUTO_PRESTIGE, mode: str = "pve") -> dict:
+def _mode(mode: str | None) -> str:
+    """mode 를 안 넘기면(None) 지금 요청이 보여 주는 게임 모드 (view_mode.py, 요청 밖은 PvE)"""
+    if mode is None:
+        from app import view_mode
+        mode = view_mode.get()
+    mode_file(mode)  # 모르는 모드는 여기서 오류
+    return mode
+
+
+def get_many(kinds, *, prestige=_AUTO_PRESTIGE, mode: str | None = None) -> dict:
     """한 번 읽은 진행 기록과 프레스티지 기준을 여러 종류가 함께 쓴다."""
+    mode = _mode(mode)
     with _lock:
         data = _read(prestige, mode)
         return {kind: data[kind] for kind in kinds}
 
 
-def get(kind: str, *, mode: str = "pve") -> dict:
+def get(kind: str, *, mode: str | None = None) -> dict:
     """체크 목록 하나 (kind = handed 또는 story)"""
     return get_many((kind,), mode=mode)[kind]
 
 
-def set_check(kind: str, key: str, value, *, mode: str = "pve") -> dict:
+def set_check(kind: str, key: str, value, *, mode: str | None = None) -> dict:
     """값을 저장하고(비어 있거나 False·0이면 지움), 바뀐 목록을 돌려준다.
     value: True/False (체크), 문자열 (스토리 완료·갈림길), 숫자 (은신처 레벨)"""
     return set_checks(kind, {key: value}, mode=mode)
 
 
-def set_checks(kind: str, changes: dict, *, mode: str = "pve") -> dict:
+def set_checks(kind: str, changes: dict, *, mode: str | None = None) -> dict:
     """여러 체크를 같은 잠금 안에서 읽고 한 번에 저장한다 (빈 값은 삭제)."""
+    mode = _mode(mode)
     with _lock:
         data = _read(mode=mode)
         for key, value in changes.items():
@@ -127,9 +138,10 @@ def set_checks(kind: str, changes: dict, *, mode: str = "pve") -> dict:
         return data[kind]
 
 
-def reset_all(*, mode: str = "pve") -> None:
+def reset_all(*, mode: str | None = None) -> None:
     """전체 초기화: 그 모드에서 사용자가 체크한 모든 기록을 비움 (숨김·제출·목표·스토리·직접 추가·은신처 등).
     다른 모드의 기록은 건드리지 않는다"""
+    mode = _mode(mode)
     with _lock:
         # 손상 파일은 broken 백업이 있을 때만 새로 쓴다. 잠김·백업 실패는 지금처럼 덮지 않는다.
         # 손상(백업 있음)이면 None → 이전 기록 없이. 정상이면 그대로 읽은 값 (_read 는 로그 조회까지 해서 쓰지 않음)

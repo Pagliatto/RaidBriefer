@@ -22,7 +22,17 @@ DEFAULT_GAME_DIR = r"C:\Battlestate Games\Escape from Tarkov"
 # hideout_all: 은신처 재료 합계에 조건이 남은 시설(지금 못 짓는 시설)까지 합칠지 (기본: 지을 수 있는 시설만)
 DEFAULTS = {"game_dir": DEFAULT_GAME_DIR, "setup_done": False, "edition": "standard", "hideout_all": False, "lang": "",
             "last_seen_version": "", "brightness_mode": "off", "brightness_strength": 35, "brightness_monitor": "",
-            "raid_border": "on"}  # lang 비어 있음 = 윈도우 언어를 따름
+            "raid_border": "on", "last_mode": "pve", "setup_done_pvp": False, "setup_done_season": False}
+# lang 비어 있음 = 윈도우 언어를 따름
+# last_mode: 마지막으로 본 게임 모드 (pve/pvp/season). 게임이 꺼져 모드를 모를 때 보여 줄 모드 (view_mode.py)
+GAME_MODES = ("pve", "pvp", "season")
+# 처음 설정을 끝냈는지는 모드마다 (2026-11-30 사용자: PvP·시즌에 처음 들어가면 한 번 묻기). PvE 는 옛 이름 setup_done 그대로
+
+
+def setup_key(mode: str) -> str:
+    if mode not in GAME_MODES:
+        raise ValueError(f"unknown game mode: {mode!r}")  # i18n-ok 개발용 오류
+    return "setup_done" if mode == "pve" else f"setup_done_{mode}"
 EDITIONS = ("standard", "left_behind", "prepare_for_escape", "edge_of_darkness", "unheard")
 # raid_border: 남은 시간 10분 경고 테두리 (지도 둘레 빨간 빛). 끔 / 켬(기본)
 RAID_BORDERS = ("off", "on")
@@ -150,6 +160,7 @@ def _valid_saved(data: dict) -> bool:
             and data.get("lang", "") in ("", *i18n.LANGS)
             and data.get("brightness_mode", "off") in ("off", "raid", "always")
             and data.get("raid_border", "on") in (*RAID_BORDERS, *OLD_RAID_BORDERS)
+            and data.get("last_mode", "pve") in GAME_MODES
             and 0 <= data.get("brightness_strength", 35) <= 60)
 
 
