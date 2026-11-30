@@ -1,10 +1,10 @@
 # NOTICE — 출처와 라이선스
 
-RaidBriefer는 **Escape from Tarkov PvE 모드용 비공식 팬 도구**입니다.
+RaidBriefer는 **Escape from Tarkov 비공식 팬 도구**입니다 (기본은 PvE 모드, PvP·시즌도 지원).
 **Battlestate Games(BSG)와 관련이 없으며, BSG가 만들거나 승인한 프로그램이 아닙니다.**
 "Escape from Tarkov", 게임 속 이름·아이템 그림 등은 Battlestate Games Limited 의 자산입니다.
 
-RaidBriefer is an **unofficial fan-made tool** for the PvE mode of Escape from Tarkov.
+RaidBriefer is an **unofficial fan-made tool** for Escape from Tarkov (made for PvE, with PvP and Seasonal support).
 It is **not affiliated with or endorsed by Battlestate Games**. Game names, terms and item images
 belong to Battlestate Games Limited.
 

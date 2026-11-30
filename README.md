@@ -8,7 +8,7 @@
 
 <p align="center">
   <b>Your quest objectives for the map you're on — on one screen, on the map.</b><br>
-  An unofficial companion for the <b>PvE mode</b> of Escape from Tarkov (Windows)
+  An unofficial companion for Escape from Tarkov (Windows) — made for <b>PvE</b>, with PvP and Seasonal support
 </p>
 
 <p align="center">
@@ -63,9 +63,10 @@
 - Clean up screenshots: piled-up game screenshots go to the Recycle Bin only when you press the button in Settings
 - 🔔 Alerts menu: problems are shown with a code, and the report buttons fill in the codes for you
 - Updates: your records are kept and only the program changes. A What's new popup shows what changed
+- Game modes: PvE, PvP and Seasonal are detected from the game logs and switched automatically (top bar and colors per mode, separate records per mode)
 
 **Good to know**
-- **PvE only.**
+- **Made for PvE first.** PvP and Seasonal are supported, but the developer mostly plays PvE, so **some things may be wrong** there. Please report anything odd on GitHub or Discord.
 - Storyline progress and hideout construction are not in the game logs, so you **check them off yourself**. You set them once on first start.
 - Made for **half** a monitor (960×1080 on FHD). Click the window and press **Win + ←/→** to snap it into place.
 - Boss chances and Terminal's random spawn spots are for reference only.
@@ -89,7 +90,7 @@ RaidBriefer only uses:
 
 > **If "Windows protected your PC" appears**, click **More info → Run anyway**. It's a free program made by an individual without a paid code-signing certificate.
 
-- **Requirements**: Windows 10/11, an internet connection, Escape from Tarkov (PvE)
+- **Requirements**: Windows 10/11, an internet connection, Escape from Tarkov (PvE, PvP or Seasonal)
 - **Records** are saved in the `user_data` folder inside. **To uninstall**, just delete the whole folder.
 - **Run from source**: Python 3.12+, then `install.bat` → `run.bat`
 
