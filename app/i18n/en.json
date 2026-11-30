@@ -128,7 +128,7 @@
     "sptName": "SPT",
     "sptNameHint": "Not on tarkov.dev yet, so the name comes from another public data source for now. It switches automatically once tarkov.dev has it.",
     "unknownName": "Unconfirmed",
-    "unknownNameHint": "This quest has not been identified yet. Its name can be added once it is checked in game.",
+    "unknownNameHint": "This quest is not in the data yet. When you report it from the 🔔 Alerts menu, please include the quest name shown in the game so we can add it.",
     "added": "Added manually",
     "addedHint": "You added this quest in the first-time setup. It updates automatically once the game logs record it as completed or failed.",
     "inferred": "Inferred",
