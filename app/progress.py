@@ -7,7 +7,7 @@
   - PvE: user_data/progress.json (옛 버전과 같은 파일·같은 모양. 이름을 바꾸지 않음: 옛 버전으로 되돌려도 기록이 그대로 보이게)
   - PvP: user_data/progress-pvp.json, 시즌: user_data/progress-season.json (옛 버전은 모르는 파일이라 무시)
 - 프레스티지를 새로 하면 퀘스트와 스토리가 모두 초기화되므로 체크도 전부 비운다.
-  지금은 PvE 만 (로그의 PvE 프레스티지). PvP·시즌 초기화는 다음 단계(plans.md ②)
+  모드마다 그 모드의 초기화 시각 (quest_log.reset_status: PvE 는 프레스티지 + 확인된 캐릭터 만들기, PvP·시즌은 확인된 캐릭터 만들기)
 """
 
 import json
@@ -66,15 +66,11 @@ def _valid_saved(data: dict) -> bool:
 
 def _read(prestige=_AUTO_PRESTIGE, mode: str = "pve") -> dict:
     data = settings.read_saved(mode_file(mode), _valid_saved)
-    if mode != "pve":
-        # PvP·시즌 프레스티지·초기화는 아직 판단하지 않음 (plans.md ②). 기록은 그대로 둔다
-        for kind in KINDS:
-            data.setdefault(kind, {})
-        return data
-    # 완전한 조회에서 확인한 더 최근 PvE 프레스티지만 자동 초기화한다.
+    # 완전한 조회에서 확인한 더 최근 초기화(프레스티지·캐릭터 새로 만들기)만 자동 초기화한다.
     # 호출자가 넘긴 기준도 재확인하여 오래된 응답이나 불완전 조회로 저장값을 바꾸지 않는다.
-    confirmed, complete = quest_log.prestige_status()
-    current = confirmed if prestige is _AUTO_PRESTIGE else prestige
+    # 호출자가 넘기는 기준(prestige)은 PvE 퀘스트 계산용이라 PvE 에만 쓴다
+    confirmed, complete = quest_log.reset_status(mode)
+    current = confirmed if prestige is _AUTO_PRESTIGE or mode != "pve" else prestige
     mark = _prestige_mark(current)
     previous = data.get("prestige")
     if complete and current == confirmed and mark != "none":
@@ -83,7 +79,10 @@ def _read(prestige=_AUTO_PRESTIGE, mode: str = "pve") -> dict:
         else:
             try:
                 old = datetime.min if previous == "none" else datetime.fromisoformat(previous)
-                newer = old.tzinfo is None and datetime.fromisoformat(mark) > old
+                # 저장된 기준과 30분 안이면 같은 초기화 (프레스티지 줄만 지워져 캐릭터 만들기 시각이 보일 때 등).
+                # 새 초기화를 놓치는 쪽이 기록을 잘못 지우는 쪽보다 안전하다
+                newer = (old.tzinfo is None and (datetime.fromisoformat(mark) - old).total_seconds()
+                         > quest_log.PRESTIGE_CREATE_SECONDS)
             except (ValueError, TypeError):
                 newer = False  # 해석할 수 없는 옛 기준도 사용자 기록과 함께 보존한다.
             if newer:
@@ -131,21 +130,15 @@ def set_checks(kind: str, changes: dict, *, mode: str = "pve") -> dict:
 def reset_all(*, mode: str = "pve") -> None:
     """전체 초기화: 그 모드에서 사용자가 체크한 모든 기록을 비움 (숨김·제출·목표·스토리·직접 추가·은신처 등).
     다른 모드의 기록은 건드리지 않는다"""
-    if mode != "pve":
-        with _lock:
-            path = mode_file(mode)
-            settings.read_for_reset(path, _valid_saved)  # 손상 파일은 지금처럼 broken 백업을 남김 (잠김이면 오류로 멈춤)
-            _write({kind: {} for kind in KINDS}, mode)
-        return
     with _lock:
         # 손상 파일은 broken 백업이 있을 때만 새로 쓴다. 잠김·백업 실패는 지금처럼 덮지 않는다.
         # 손상(백업 있음)이면 None → 이전 기록 없이. 정상이면 그대로 읽은 값 (_read 는 로그 조회까지 해서 쓰지 않음)
-        old = settings.read_for_reset(PROGRESS_FILE, _valid_saved) or {}
+        old = settings.read_for_reset(mode_file(mode), _valid_saved) or {}
         # 프레스티지 기준은 완전한 조회로 확인한 값만 쓴다. 로그를 못 읽은 때 "none" 을 쓰면
         # 나중에 옛 프레스티지를 '새 회차'로 착각해 초기화 뒤의 체크를 지우게 된다.
         mark = old.get("prestige") if isinstance(old.get("prestige"), str) else None
         try:
-            confirmed, complete = quest_log.prestige_status()
+            confirmed, complete = quest_log.reset_status(mode)
         except settings.DataReadError:
             # 설정 파일이 손상돼 로그 위치를 모름 → 불완전 조회와 같게 (기존 기준 보존, 초기화는 계속)
             confirmed, complete = None, False
@@ -159,4 +152,4 @@ def reset_all(*, mode: str = "pve") -> None:
         fresh = {kind: {} for kind in KINDS}
         if mark is not None:
             fresh["prestige"] = mark
-        _write(fresh)
+        _write(fresh, mode)

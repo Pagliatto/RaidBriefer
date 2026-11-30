@@ -29,9 +29,21 @@ from app import corrections, i18n, paths, settings, tarkov_api
 # 규칙 (어느 PC에서나 같음):
 #   backend 로그에서 PvE 서버(gw-pve)로 보낸 "/client/prestige/obtain" 요청 중 가장 최근 시각.
 #   찾지 못하면 None → 남아 있는 로그 전체를 처음부터 읽는다.
+# 초기화 (2026-11-30, 모드 3개 지원 ②, docs/notes/game-modes.md 4번):
+#   모드마다 그 서버로 보낸 '캐릭터 만들기'(/client/game/profile/create) 뒤 RESET_CONFIRM_SECONDS 안에
+#   같은 서버로 '튜토리얼 시작'(/client/tutor-game/profile)이 오면 초기화로 확정 (튜토리얼 맵 입장보다 1~2초 앞).
+#   튜토리얼이 안 오면 초기화로 보지 않음 (데이터를 버리지 않는 쪽).
+#   PvE 는 프레스티지 요청이 기준. 확인된 캐릭터 만들기가 마지막 프레스티지보다 PRESTIGE_CREATE_SECONDS 넘게 뒤면
+#   (프레스티지 없이 한 자체 초기화) 그 시각. 프레스티지 바로 뒤의 캐릭터 만들기는 같은 초기화로 보고 기준을 옮기지 않음
+#   (옮기면 이미 저장된 기준보다 '새 회차'로 보여 체크 기록이 지워짐). PvP·시즌은 이 신호만
 # 로그 파일이 많아서, 이미 읽은 파일은 기억해 두고 새로 생기거나 바뀐 파일만 다시 읽는다.
 PRESTIGE_RE = re.compile(
     r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}).*Request HTTPS.*https://gw-pve[^/]*/client/prestige/obtain")
+RESET_CREATE = "/client/game/profile/create"
+RESET_TUTORIAL = "/client/tutor-game/profile"
+RESET_CONFIRM_SECONDS = 120  # 이 PC 로그 4번: 9~11초
+PRESTIGE_CREATE_SECONDS = 1800  # 프레스티지 → 캐릭터 만들기 (이 PC 로그 3번: 39초~2분)
+GAME_MODES = ("pve", "pvp", "season")
 _folder_cache = {}
 _log_cache_lock = threading.RLock()
 _cache_root = None
@@ -44,7 +56,7 @@ _LOG_TIME = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)")
 _MODE_REQUEST = re.compile(r"https://(gw-pv[ep][^/.:]*)\.escapefromtarkov\.com(?::\d+)?(/client/[^\s|?]*)")
 SEALED_AFTER_NS = 3600 * 10**9
 # 색인 형식 번호: 2 = 알림마다 로그 줄 시각(log_time) 추가 (2026-11-23). 옛 번호 색인은 버리고 다시 만든다
-INDEX_VERSION = 2
+INDEX_VERSION = 3  # 3 = 모드별 초기화 신호(signals) 추가 (2026-11-30)
 REVALIDATE_SECONDS = 600  # 종료 폴더의 외부 수정은 요청을 막지 않고 10분마다 확인한다.
 
 
@@ -107,6 +119,7 @@ class _FolderCache:
         self.prestige_signature = None
         self.prestige = None
         self.prestige_times = []
+        self.signals = []  # 초기화 신호 [(종류 create/tutorial, 모드, 시각)]. 폴더 사이(게임 재시작)도 맞추려고 확정 전 그대로 둠
         self.notifications = {}
         self.bad_blocks = 0
         self.events = []
@@ -128,6 +141,7 @@ class _IndexState:
         self.revision_folder = None
         self.sealed_events = []
         self.sealed_prestige = None
+        self.sealed_signals = []  # 봉인 폴더들의 초기화 신호 전부
         self.dirty = False
         self.save_needed = False
         self.pending = set()
@@ -210,6 +224,12 @@ def _restore_folder(cache, saved, signature, backend_signature):
         prestige = [datetime.fromisoformat(value) for value in saved["prestige"]]
         if any(when.tzinfo is not None for when in prestige):
             return False
+        signals = []
+        for kind, mode, stamp in saved["signals"]:
+            when = datetime.fromisoformat(stamp)
+            if kind not in ("create", "tutorial") or mode not in GAME_MODES or when.tzinfo is not None:
+                return False
+            signals.append((kind, mode, when))
         events = []
         for row in saved["events"]:
             message_id, quest_id, kind, stamp, log_stamp, trader, mode = row
@@ -230,6 +250,7 @@ def _restore_folder(cache, saved, signature, backend_signature):
         cache.prestige_signature = backend_signature
         cache.prestige = max(prestige, default=None)
         cache.prestige_times = prestige
+        cache.signals = signals
         cache.bad_blocks = bad_blocks
         cache.events = events
         cache.signature = signature
@@ -271,6 +292,7 @@ def _rebuild_aggregate(state):
     state.sealed_events.sort(key=lambda item: item[0])
     state.sealed_prestige = max((cache.prestige for cache in state.sealed.values()
                                  if cache.prestige is not None), default=None)
+    state.sealed_signals = [signal for cache in state.sealed.values() for signal in cache.signals]
     state.dirty = False
 
 
@@ -386,6 +408,7 @@ def _log_folders():
                 cache = _FolderCache()
                 cache.events, cache.signature = previous.events, previous.signature
                 cache.prestige, cache.prestige_times = previous.prestige, previous.prestige_times
+                cache.signals = previous.signals  # 다시 읽다 실패해도 초기화 신호를 잃지 않게
                 _folder_cache[folder] = state.active[folder] = cache
                 state.sealed.pop(folder)
                 state.dirty = True
@@ -472,6 +495,34 @@ def request_mode(line: str) -> str | None:
     return "pvp"
 
 
+def reset_request(line: str) -> tuple[str, str, datetime] | None:
+    """초기화 신호 줄이면 ("create" 또는 "tutorial", 모드, 줄 시각). 아니면 None"""
+    if "Request HTTPS" not in line:
+        return None
+    request = _MODE_REQUEST.search(line)
+    if not request:
+        return None
+    path = request[2].rstrip("/.,")
+    kind = "create" if path == RESET_CREATE else "tutorial" if path == RESET_TUTORIAL else None
+    mode = request_mode(line) if kind else None
+    when = line_time(line) if mode else None
+    return (kind, mode, when) if when is not None else None
+
+
+def confirmed_resets(signals) -> dict[str, list[datetime]]:
+    """(종류, 모드, 시각) 목록에서 튜토리얼 시작으로 확인된 캐릭터 만들기 시각만 모드별로"""
+    tutorials = {}
+    for kind, mode, when in signals:
+        if kind == "tutorial":
+            tutorials.setdefault(mode, []).append(when)
+    result = {}
+    for kind, mode, when in signals:
+        if kind == "create" and any(0 <= (later - when).total_seconds() <= RESET_CONFIRM_SECONDS
+                                    for later in tutorials.get(mode, ())):
+            result.setdefault(mode, []).append(when)
+    return result
+
+
 def is_pve(timeline: tuple, when: datetime | None) -> bool:
     if when is None:
         return True
@@ -496,8 +547,10 @@ def _read_prestige_tail(path, previous, signature):
     lines = chunk[:end].decode("utf-8", errors="replace").splitlines()
     times = [] if reset else list(previous["times"])
     times.extend(when for line in lines if PRESTIGE_RE.match(line) and (when := line_time(line)))
+    signals = [] if reset else list(previous["signals"])
+    signals.extend(signal for line in lines if (signal := reset_request(line)))
     return {"signature": signature, "identity": identity, "offset": offset + end,
-            "size": stat.st_size, "mtime": stat.st_mtime_ns, "times": times}, lines
+            "size": stat.st_size, "mtime": stat.st_mtime_ns, "times": times, "signals": signals}, lines
 
 
 def _prime_backend(cache, backend, signature):
@@ -541,7 +594,7 @@ def _refresh_folder(folder, cache, files, signature):
     backend_signature = _file_signature(backend)
     if cache.signature == signature and cache.complete:
         return
-    old_prestige, old_times = cache.prestige, cache.prestige_times
+    old_prestige, old_times, old_signals = cache.prestige, cache.prestige_times, cache.signals
     if cache.mode is None:
         _prime_backend(cache, backend, backend_signature)
     timeline = (cache.mode["timeline"] if cache.mode_signature == backend_signature
@@ -552,7 +605,7 @@ def _refresh_folder(folder, cache, files, signature):
         for path in list(cache.prestige_files):
             if path not in present:
                 del cache.prestige_files[path]
-        times = []
+        times, signals = [], []
         for path, file_signature in backend:
             cached = cache.prestige_files.get(path)
             if cached is None or cached["signature"] != file_signature:
@@ -563,12 +616,14 @@ def _refresh_folder(folder, cache, files, signature):
                     continue
                 cache.prestige_files[path] = cached = parsed
             times.extend(when for when in cached["times"] if is_pve(timeline, when))
+            signals.extend(cached["signals"])
         cache.prestige = max(times, default=None)
         cache.prestige_times = times
+        cache.signals = sorted(signals, key=lambda signal: signal[2])
         cache.prestige_signature = backend_signature if complete else None
     if not complete:
         # backend에서 확정하지 못했을 때만 이전 프레스티지를 보존한다.
-        cache.prestige, cache.prestige_times = old_prestige, old_times
+        cache.prestige, cache.prestige_times, cache.signals = old_prestige, old_times, old_signals
         cache.prestige_signature = None
     present = {path for path, _ in notifications}
     for path in list(cache.notifications):
@@ -600,6 +655,7 @@ def _sealed_data(cache):
         "signature": cache.signature,
         "bad_blocks": cache.bad_blocks,
         "prestige": [when.isoformat() for when in cache.prestige_times],
+        "signals": [[kind, mode, when.isoformat()] for kind, mode, when in cache.signals],
         "events": [[message_id, event["quest_id"], event["type"], event["time"].isoformat(),
                     _log_time(event).isoformat(), event["trader_id"], mode]
                    for message_id, event, mode in cache.events],
@@ -646,15 +702,40 @@ def _refresh_index():
     return state
 
 
+def _latest_reset(state, mode):
+    """모든 폴더의 신호를 모아 맞춘다 (캐릭터 만들기 뒤 게임을 다시 켜서 튜토리얼이 다음 폴더에 있어도)"""
+    signals = state.sealed_signals + [signal for cache in state.active.values() for signal in cache.signals]
+    return max(confirmed_resets(signals).get(mode, ()), default=None)
+
+
 def prestige_status() -> tuple[datetime | None, bool]:
-    """프레스티지와 같은 조회의 완전성을 함께 반환한다. 불완전한 결과는 초기화에 쓰지 않는다."""
+    """PvE 초기화(프레스티지, 또는 프레스티지 없이 새로 만든 캐릭터)와 같은 조회의 완전성.
+    불완전한 결과는 초기화에 쓰지 않는다."""
     with _log_cache_lock:
         state = _refresh_index()
         found = [cache.prestige for cache in state.active.values() if cache.prestige is not None]
         if state.sealed_prestige is not None:
             found.append(state.sealed_prestige)
         complete = state.root_complete and all(cache.complete for cache in state.active.values())
-        return max(found, default=None), complete
+        prestige = max(found, default=None)
+        created = _latest_reset(state, "pve")
+        # 마지막 프레스티지 바로 뒤의 캐릭터 만들기는 그 프레스티지와 같은 초기화 → 기준은 프레스티지 그대로
+        if created is not None and (prestige is None
+                                    or (created - prestige).total_seconds() > PRESTIGE_CREATE_SECONDS):
+            return created, complete
+        return prestige, complete
+
+
+def reset_status(mode: str = "pve") -> tuple[datetime | None, bool]:
+    """그 게임 모드의 가장 최근 초기화 시각과 조회 완전성. PvE 는 prestige_status 와 같다"""
+    if mode == "pve":
+        return prestige_status()
+    if mode not in GAME_MODES:
+        raise ValueError(f"unknown game mode: {mode!r}")  # i18n-ok 개발용 오류
+    with _log_cache_lock:
+        state = _refresh_index()
+        complete = state.root_complete and all(cache.complete for cache in state.active.values())
+        return _latest_reset(state, mode), complete
 
 
 def last_prestige() -> datetime | None:
