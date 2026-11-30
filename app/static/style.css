@@ -1745,7 +1745,7 @@ button.setup-trader-count.open .icon { transform: rotate(180deg); }
 
 /* Signal 상태 마크와 고정 폭 상단바 (960px 기준). 파문은 슬롯 밖까지 표시. */
 .topbar { gap: 6px; }  /* 게임 모드 표시가 들어가 8 → 6px (영어 화면 960px 한 줄) */
-.topbar h1 { flex: 0 0 140px; width: 140px; margin-inline-end: 0; white-space: nowrap; }
+.topbar h1 { flex: 0 0 128px; width: 128px; margin-inline-end: 0; white-space: nowrap; }  /* 로고+글자 120px. 모드 칸이 커져 영어 960px 한 줄 맞춤 (2026-11-30) */
 .topbar .state-pill { flex: 0 0 190px; width: 190px; min-width: 0; gap: 10px; overflow: visible; }
 #raid-state-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar .raid-time {
@@ -2738,20 +2738,25 @@ button.goal-check:hover { border-color: var(--ok); }
 .sticky-top { box-shadow: inset 0 -2px 0 var(--accent); }
 
 /* 상단바 게임 모드 표시: 세 모드 중 지금 모드만 밝게. 상태 표시라 버튼처럼 반응하지 않음 (툴팁 없음, 사용자) */
+/* 크기는 옆 칸(게임 상태·시간)과 같게: 높이 32px·같은 테두리·모서리 (2026-11-30 사용자) */
 .mode-strip {
+  box-sizing: border-box;
+  height: 32px;
   display: inline-flex;
+  align-items: stretch;
   gap: 2px;
   padding: 2px;
-  border-radius: 999px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--surface-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   cursor: default;
   user-select: none;
   flex: none;
 }
-.mode-chip { padding: 3px 6px; border-radius: 999px; color: var(--text-faint); }
+.mode-chip { display: inline-flex; align-items: center; padding: 0 6px; border-radius: calc(var(--radius) - 2px); color: var(--text-faint); }
 .mode-chip.current { background: var(--accent-bg); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 
 /* 모드가 바뀐 뒤 잠깐 뜨는 안내 '<모드>로 이동 중' (화면을 막지 않음) */

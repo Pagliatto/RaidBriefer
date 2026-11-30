@@ -21,6 +21,13 @@
     <header class="topbar">
       <!-- 로고는 SVG 를 직접 넣어 게임 모드 색(--accent·--bg)을 따라감 (모양은 icons/favicon.svg 와 같음, ui-i18n.md '모드별 로고') -->
       <h1><svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="179" fill="var(--bg)"/><g transform="translate(-33.16 -13.0) scale(0.84)" fill="var(--accent)"><mask id="brand-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="1254" height="1254"><rect width="1254" height="1254" fill="#fff"/><path d="M222 155H700Q728 155 742 169L806 234Q818 246 818 264V452Q818 468 806 480L742 544Q722 564 694 566H645L807 810H638L483 566H443V834H222V715H264V285H222Z" fill="#000" stroke="#000" stroke-width="76" stroke-miterlimit="10"/></mask><path fill-rule="evenodd" d="M481 425H956Q972 425 984 437L1064 517Q1076 529 1076 546V676Q1076 690 1066 700L1010 756L1066 812Q1076 822 1076 836V976Q1076 992 1064 1004L990 1082Q978 1095 960 1095H453V963H481ZM695 570H878C915 570 936 595 936 630C936 665 915 690 878 690H695ZM695 815H878C916 815 938 845 938 884C938 923 916 953 878 953H695Z" mask="url(#brand-gap)"/><path fill-rule="evenodd" d="M222 155H700Q728 155 742 169L806 234Q818 246 818 264V452Q818 468 806 480L742 544Q722 564 694 566H645L807 810H638L483 566H443V834H222V715H264V285H222ZM443 285H615C660 285 680 315 680 358C680 402 660 432 615 432H443Z"/></g></svg>RaidBriefer</h1>
+      <!-- 게임 모드: 세 모드를 다 보여 주고 지금 모드만 밝게 (누르는 버튼 아님, 로그로 자동, topbar.js).
+      로고 바로 옆 왼쪽: 게임 상태·남은 시간·타르코프 시각이 붙어 있게 (2026-11-30 사용자) -->
+      <span class="mode-strip" id="mode-strip">
+        <span class="mode-chip" data-mode="pve">{{ t('report.mode_pve') }}</span>
+        <span class="mode-chip" data-mode="pvp">{{ t('report.mode_pvp') }}</span>
+        <span class="mode-chip" data-mode="season">{{ t('topbar.modeSeason') }}</span>
+      </span>
       <!-- 게임 상태: 로비 / 로딩 / 레이드 중 · 맵 (topbar.js 가 2초마다 갱신) -->
       <span class="state-pill" id="raid-state" data-status="off" title="{{ t('topbar.stateOff') }}">
         <svg class="state-mark" viewBox="0 0 16 16" aria-hidden="true">
@@ -42,12 +49,6 @@
           </g>
         </svg>
         <span id="raid-state-text">{{ t('topbar.stateOff') }}</span>
-      </span>
-      <!-- 게임 모드: 세 모드를 다 보여 주고 지금 모드만 밝게 (누르는 버튼 아님, 로그로 자동, topbar.js) -->
-      <span class="mode-strip" id="mode-strip">
-        <span class="mode-chip" data-mode="pve">{{ t('report.mode_pve') }}</span>
-        <span class="mode-chip" data-mode="pvp">{{ t('report.mode_pvp') }}</span>
-        <span class="mode-chip" data-mode="season">{{ t('topbar.modeSeason') }}</span>
       </span>
       <span class="raid-time idle" id="raid-time">
         <span class="label">{{ t('topbar.left') }}</span> <b id="raid-left">-- : --</b>
