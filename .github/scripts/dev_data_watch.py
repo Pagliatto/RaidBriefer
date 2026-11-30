@@ -714,8 +714,12 @@ def overlap(old, new, corrections):
     old_m, new_m = old.get("maps") or {}, new.get("maps") or {}
 
     # 1) 퀘스트 보정 (dev 에 없던 퀘스트를 채운 것, 번호 연결 same_as, 준비물 덧붙이기 prep_add)
-    # 퀘스트 보정은 프로그램이 PvE 화면에서만 씀 → PvP 카드에서는 보지 않음 (지도·위치 보정 2)~ 는 모든 모드라 그대로)
-    quest_entries = _entries(corrections, "quests") if MODE == "pve" else {}
+    # 퀘스트 보정은 modes 칸에 든 모드에만 씀 (없으면 모든 모드, app/quest_log.load_manual_quests).
+    # PvP 카드(regular)는 PvP·시즌 중 하나에라도 쓰는 보정을 봄
+    wanted = {"pve"} if MODE == "pve" else {"pvp", "season"}
+    quest_entries = {quest_id: entry for quest_id, entry in _entries(corrections, "quests").items()
+                     if not (isinstance(entry.get("modes"), list) and entry["modes"])
+                     or wanted & set(entry["modes"])}
     for quest_id, entry in quest_entries.items():
         targets = [quest_id]
         if isinstance(entry.get("same_as"), str) and entry["same_as"] != quest_id:
