@@ -3714,12 +3714,16 @@ function floorOf(p) {
 }
 
 // 지금 층이 아닌 표시는 반투명 (보이기는 함)
+// 퀘스트 번호 핀·스토리 표시는 할 일이라 다른 층이어도 덜 흐리게 (2026-11-30 사용자: 너무 안 보임). 열쇠·자물쇠 등은 그대로
+const OTHER_FLOOR_OPACITY = 0.3;
+const OTHER_FLOOR_TASK_OPACITY = 0.65;
 function applyFloor() {
-  (mapUI.floorItems || []).forEach(({ layer, floor }) => {
+  (mapUI.floorItems || []).forEach(({ layer, floor, quest, story }) => {
     const here = floor === mapUI.floor;
-    if (layer.setOpacity) layer.setOpacity(here ? 1 : 0.3);
+    const dim = quest || story ? OTHER_FLOOR_TASK_OPACITY : OTHER_FLOOR_OPACITY;
+    if (layer.setOpacity) layer.setOpacity(here ? 1 : dim);
     const tip = layer.getTooltip && layer.getTooltip();
-    if (tip && tip.getElement && tip.getElement()) tip.getElement().style.opacity = here ? "" : "0.35";
+    if (tip && tip.getElement && tip.getElement()) tip.getElement().style.opacity = here ? "" : String(Math.min(1, dim + 0.05));
   });
 }
 
