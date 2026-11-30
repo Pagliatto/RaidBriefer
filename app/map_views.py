@@ -517,7 +517,7 @@ def features(map_key: str) -> dict:
             result["transits"].append({
                 "name": en.get(tr.get("description"), tr.get("description")),
                 "to": tr.get("map") or "",
-                # 변형 맵의 정확한 이름 (연구소 (Dark) 등). PvE 에서 합친 맵(그라운드 제로 21+ 등)은 보내지 않음 → 합친 맵 이름으로 보임
+                # 변형 맵의 정확한 이름 (연구소 (Dark) 등). 합친 맵(그라운드 제로 21+ 등)은 보내지 않음 → 합친 맵 이름으로 보임
                 "to_name": map_names(target["name"]) if target and target.get("name")
                 and target.get("normalizedName") not in MERGED_MAPS else "",
                 "pos": _xzy(tr["position"]),
