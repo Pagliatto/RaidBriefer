@@ -503,6 +503,7 @@
     "home_not_auto": "Screen: stayed (map was not opened automatically)",
     "home_transit": "Screen: stayed (transit, waiting for next map)",
     "mode": "Game mode: {mode}",
+    "quest_unknown": "Quest not in data: {quest} ({mode})",
     "mode_pve": "PvE",
     "mode_pvp": "PvP",
     "mode_season": "Seasonal"

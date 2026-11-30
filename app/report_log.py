@@ -31,7 +31,8 @@ JS_OTHER_PLACES = frozenset({"unknown", "leaflet", "browser"})
 JS_TABS = frozenset({"home", "quest", "story", "hideout", "map"})  # 오류가 났을 때 열려 있던 탭
 # 미리 정해 둔 오류 문장의 짧은 이름 (문장 자체는 받지 않음, errors.js HINTS 와 같은 목록)
 JS_HINTS = frozenset({"resize-loop", "invalid-latlng", "map-not-ready", "invalid-bounds", "map-container", "script-error"})
-KINDS = {"start", "stop", "unclean", "game_on", "game_off", "map_in", "map_out", "alert_on", "alert_off", "error", "home", "mode"}
+KINDS = {"start", "stop", "unclean", "game_on", "game_off", "map_in", "map_out", "alert_on", "alert_off", "error", "home", "mode",
+         "quest_unknown"}
 # 레이드가 끝난 뒤 화면이 홈으로 돌아갔는지 (map.js onGameState, 이슈 53: 로비인데 지도에 남음).
 # wait = 60초 기다림 시작, cancel = 매칭 취소라 바로, done = 홈으로 감, other_tab·not_auto·transit = 안 간 이유
 HOME_STEPS = frozenset({"wait", "cancel", "done", "other_tab", "not_auto", "transit"})
@@ -44,6 +45,7 @@ FIELD_RULES = {
     "type": re.compile(r"[A-Za-z_]\w{0,59}"),
     "version": re.compile(r"[\w.+-]{1,30}"),
     "map": re.compile(r"[\w -]{1,40}"),  # normalizedName, 없으면 이름(띄어쓰기 가능)
+    "quest": re.compile(r"[0-9a-f]{24}"),  # 퀘스트 번호 (게임 로그의 id)
 }
 # 정해진 목록에 있는 값만 남기는 칸 (목록 밖이면 그 칸만 버리고 줄은 남김)
 FIELD_LISTS = {"tab": JS_TABS, "hint": JS_HINTS, "step": HOME_STEPS, "mode": GAME_MODES}
@@ -51,6 +53,7 @@ FIELD_LISTS = {"tab": JS_TABS, "hint": JS_HINTS, "step": HOME_STEPS, "mode": GAM
 _lock = threading.Lock()
 _save_lock = threading.Lock()  # 같은 임시 파일을 두 일꾼이 동시에 쓰지 않게
 _data = None  # {"entries": [...], "next": 순번, "acked": 순번}
+_noted_quests = set()  # 이번 실행에서 이미 확인한 (모르는 퀘스트, 모드)
 _hold_saves = False  # 기존 파일을 읽지도 옮기지도 못했으면 덮어쓰지 않는다 (잠금이 풀린 뒤 빈 기록으로 덮는 일 방지)
 
 
@@ -134,6 +137,8 @@ def _clean_entry(entry) -> dict | None:
         return None
     if clean["kind"] == "mode" and "mode" not in clean:
         return None
+    if clean["kind"] == "quest_unknown" and "quest" not in clean:
+        return None
     return clean
 
 
@@ -192,6 +197,10 @@ def _line(entry: dict, lang: str) -> str:
         text = i18n.t(f"report.home_{entry.get('step')}", lang)
     elif kind == "mode":
         text = i18n.t("report.mode", lang, mode=i18n.t(f"report.mode_{entry.get('mode')}", lang))
+    elif kind == "quest_unknown":
+        mode = entry.get("mode")
+        text = i18n.t("report.quest_unknown", lang, quest=entry.get("quest", ""),
+                      mode=i18n.t(f"report.mode_{mode}", lang) if mode else "-")
     else:
         text = i18n.t(f"report.{kind}", lang)
     return f"{stamp}  {text}"
@@ -250,6 +259,22 @@ def add(kind: str, **fields) -> None:
         data["entries"].append(entry)
         del data["entries"][:-MAX_ENTRIES]
     _save()
+
+
+def note_unknown_quest(quest_id: str, mode: str | None) -> None:
+    """데이터(dev·우리 보정)에 없는 퀘스트를 report.txt 에 한 번만 남긴다 (2026-11-30 사용자: 신고만 누르면 번호가 같이 오게).
+    시즌 퀘스트처럼 번호를 아는 곳이 없는 것을 사용자 신고로 받으려고. 같은 퀘스트·모드가 이미 남아 있으면 안 남김"""
+    if not (isinstance(quest_id, str) and FIELD_RULES["quest"].fullmatch(quest_id)):
+        return
+    mode = mode if mode in GAME_MODES else None
+    with _lock:
+        if (quest_id, mode) in _noted_quests:
+            return
+        _noted_quests.add((quest_id, mode))
+        if any(e.get("kind") == "quest_unknown" and e.get("quest") == quest_id and e.get("mode") == mode
+               for e in _load()["entries"]):
+            return
+    add("quest_unknown", quest=quest_id, mode=mode)
 
 
 def record_error(error: BaseException) -> str:
