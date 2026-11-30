@@ -539,6 +539,11 @@ def main() -> int:
         retired = []
         supplements = []
         supplement_problems = []
+        # modes: 이 보정을 쓰는 게임 모드. 틀린 값이면 앱은 모든 모드에 쓰므로 여기서 잡는다 (quest_log.load_manual_quests)
+        for quest_id, entry in corrections.section("quests").items():
+            if "modes" in entry and not (isinstance(entry["modes"], list) and entry["modes"]
+                                           and all(m in quest_log.GAME_MODES for m in entry["modes"])):
+                supplement_problems.append(f"  quests/{quest_id}/modes: pve·pvp·season 중 하나 이상의 목록이어야 함")
         for quest_id, entry in manual.items():
             task = tasks.get(quest_id) or tasks.get(_link(entry))
             # prep_add: dev 준비물에 덧붙이기만 하는 칸 (dev 가 모르는 필수 준비물). dev 가 따라잡는 칸이 아니라 은퇴 대상이 아니다.

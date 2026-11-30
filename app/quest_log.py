@@ -762,13 +762,22 @@ REPEATABLE_TEMPLATES = {
     "616052ea3054fc0e2c24ce6e",  # 같은 계열 번호 (처치 과제로 알려짐, 로그에선 아직 못 봄)
 }
 
-def load_manual_quests() -> dict:
-    """공통 보완 파일의 퀘스트 항목 (메타데이터 제외).
-    퀘스트 보정은 PvE 데이터로 확인한 것이라 PvE 화면에만 쓴다 (2026-11-30 사용자, game-modes.md 12번)"""
-    from app import view_mode
-    if view_mode.get() != "pve":
-        return {}
-    return corrections.section("quests")
+def load_manual_quests(mode: str | None = None) -> dict:
+    """공통 보완 파일의 퀘스트 항목 가운데 그 게임 모드에 쓰는 것 (메타데이터 제외). mode 를 안 넘기면 지금 화면의 모드.
+    항목의 modes(["pve","pvp","season"] 중)에 든 모드에만 쓴다. modes 가 없으면 모든 모드
+    (위키가 PvP 기준이고 모드마다 다른 것만 따로 적으므로 위키로 확인한 보정은 모든 모드, 2026-11-30 사용자 game-modes.md 13번).
+    modes 가 이상한 값이면 모든 모드 (데이터를 버리지 않는 쪽, tools/data_check.py 가 잡음)"""
+    if mode is None:
+        from app import view_mode
+        mode = view_mode.get()
+    result = {}
+    for quest_id, entry in corrections.section("quests").items():
+        modes = entry.get("modes")
+        if (isinstance(modes, list) and modes and all(m in GAME_MODES for m in modes)
+                and mode not in modes):
+            continue
+        result[quest_id] = entry
+    return result
 
 
 def quest_name(quest_id: str, tasks: dict, tr, manual: dict) -> str:
