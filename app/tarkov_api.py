@@ -53,6 +53,7 @@ _data_update_lock = threading.Lock()
 _data_update_count = 0
 # 갱신 작업자만 직렬화한다. 정상 저장본을 읽는 요청은 이 잠금을 기다리지 않는다.
 _update_all_lock = threading.Lock()
+_regular_update_lock = threading.Lock()  # PvP 데이터는 따로 받는다 (PvE 받는 중에도 기다리지 않게)
 
 # 계측은 켰을 때만 별도 일꾼이 쓴다. 요청 스레드는 디스크 쓰기를 기다리지 않는다.
 PROFILE_STARTUP = os.environ.get("RAIDBRIEFER_PROFILE_STARTUP") == "1"
@@ -166,10 +167,13 @@ def is_updating() -> bool:
 KEY_NAME = re.compile(r"\bkey\b|keycard|key card", re.I)  # 영어 이름으로 열쇠·키카드 구분 (map_views 와 같은 규칙)
 
 BASE_URL = "https://json.tarkov.dev"
-GAME_MODE = "pve"  # PvE 모드
+GAME_MODE = "pve"  # 기본 데이터 (PvE). 함수마다 dev= 로 다른 데이터를 고를 수 있음
+# 게임 모드 → json.tarkov.dev 경로 (docs/notes/game-modes.md 6번). 시즌 전용 데이터는 없어 PvP 데이터를 씀 (④ 전까지)
+DEV_MODES = {"pve": "pve", "pvp": "regular", "season": "regular"}
+DEV_SETS = ("pve", "regular")
 
 CACHE_DIR = paths.CACHE_DIR
-META_FILE = CACHE_DIR / "_meta.json"
+META_FILE = CACHE_DIR / "_meta.json"  # PvE (이름 그대로). PvP 데이터는 _meta_regular.json
 CHECK_HOURS = 1  # 이 시간마다 바뀐 게 있는지 확인
 
 # 한 번에 받아 둘 파일들. "_ko"는 한국어 번역, "_en"은 번역이 없을 때 쓸 영어.
@@ -198,8 +202,22 @@ class DataError(Exception):
 
 # ---------- 저장 파일 다루기 ----------
 
-def _cache_path(name: str) -> Path:
-    return CACHE_DIR / f"{GAME_MODE}_{name}.json"
+def _dev(dev: str) -> str:
+    if dev not in DEV_SETS:
+        raise ValueError(f"unknown data set: {dev!r}")  # i18n-ok 개발용 오류
+    return dev
+
+
+def _cache_path(name: str, dev: str = GAME_MODE) -> Path:
+    return CACHE_DIR / f"{_dev(dev)}_{name}.json"
+
+
+def _meta_file(dev: str = GAME_MODE) -> Path:
+    return META_FILE if _dev(dev) == "pve" else CACHE_DIR / f"_meta_{dev}.json"
+
+
+def _update_lock(dev: str = GAME_MODE) -> threading.Lock:
+    return _update_all_lock if _dev(dev) == "pve" else _regular_update_lock
 
 
 def _write_json(path: Path, value) -> None:
@@ -426,10 +444,10 @@ def spt_quest_name(quest_id: str, lang: str) -> str | None:
     return None
 
 
-def _read_meta() -> dict:
+def _read_meta(dev: str = GAME_MODE) -> dict:
     """{"files": {이름: {"etag": ...}}, "checked_at": 시각, "retry_wait": 초, "next_try": 시각}"""
     try:
-        meta = json.loads(META_FILE.read_text(encoding="utf-8"))
+        meta = json.loads(_meta_file(dev).read_text(encoding="utf-8"))
     except (ValueError, OSError):
         meta = {}
     if not isinstance(meta, dict):
@@ -454,13 +472,13 @@ def _read_meta() -> dict:
     return meta
 
 
-def _all_saved() -> bool:
-    return all(_usable(name) for name in DATA_FILES)
+def _all_saved(dev: str = GAME_MODE) -> bool:
+    return all(_usable(name, dev) for name in DATA_FILES)
 
 
-def _usable(name: str) -> bool:
+def _usable(name: str, dev: str = GAME_MODE) -> bool:
     try:
-        _read_saved(name)
+        _read_saved(name, dev)
         return True
     except DataError:
         return False
@@ -495,11 +513,11 @@ def _entry_count(name: str, data) -> int:
     return len(entries) if isinstance(entries, dict) else 0
 
 
-def _check_not_partial(name: str, data) -> None:
+def _check_not_partial(name: str, data, dev: str = GAME_MODE) -> None:
     """저장본이 있으면 새 항목 수가 절반 미만일 때 거절한다 (정확히 절반은 받음, 기간 제한 없음).
     저장본이 없으면(첫 실행) 검사하지 않는다 (빈 데이터는 _validate_data 가 이미 거절)."""
     try:
-        saved = _read_saved(name)
+        saved = _read_saved(name, dev)
     except DataError:
         return
     if _entry_count(name, data) * 2 < _entry_count(name, saved):
@@ -515,10 +533,10 @@ def _time_text(when: float) -> str:
 
 # ---------- 확인하고 받아오기 ----------
 
-def _fetch_if_changed(name: str, etag: str | None):
+def _fetch_if_changed(name: str, etag: str | None, dev: str = GAME_MODE):
     """바뀌었으면 (새 데이터, 새 ETag), 안 바뀌었으면 (None, 기존 ETag)."""
     headers = {"If-None-Match": etag} if etag else {}
-    url = f"{BASE_URL}/{GAME_MODE}/{name}"
+    url = f"{BASE_URL}/{_dev(dev)}/{name}"
     started = time.perf_counter()
     try:
         response = requests.get(url, headers=headers, timeout=60)
@@ -546,8 +564,8 @@ def _error_summary(error: Exception) -> str:
     return f"{name} {status}" if isinstance(status, int) else name
 
 
-_last_error = None
-_retry_after = 0.0  # 실행 중 재시도 간격은 PC 시계 변경의 영향을 받지 않는다.
+_last_errors = {dev: None for dev in DEV_SETS}  # 데이터마다 마지막 실패 이유
+_retry_afters = {dev: 0.0 for dev in DEV_SETS}  # 실행 중 재시도 간격은 PC 시계 변경의 영향을 받지 않는다.
 _data_revision = 0
 
 
@@ -555,85 +573,85 @@ def data_revision() -> int:
     return _data_revision
 
 
-def update_failed() -> bool:
+def update_failed(dev: str = GAME_MODE) -> bool:
     """마지막 데이터 받기가 실패했는지 (알림 DATA-01). 성공하면 다시 False"""
-    return _last_error is not None
+    return _last_errors[_dev(dev)] is not None
 
 
-def data_message() -> str:
-    meta = _read_meta()
-    if _last_error:
-        return i18n.t("data.checkFailed", error=_last_error, time=_time_text(meta["checked_at"]))
+def data_message(dev: str = GAME_MODE) -> str:
+    meta = _read_meta(dev)
+    if _last_errors[dev]:
+        return i18n.t("data.checkFailed", error=_last_errors[dev], time=_time_text(meta["checked_at"]))
     if time.time() < meta["next_try"]:
         minutes = int((meta["next_try"] - time.time()) // 60) + 1
         return i18n.t("data.retryLater", minutes=minutes, time=_time_text(meta["checked_at"]))
     return i18n.t("data.usingSaved", time=_time_text(meta["checked_at"]))
 
 
-def update_all(force: bool = False) -> str:
+def update_all(force: bool = False, dev: str = GAME_MODE) -> str:
     """저장본을 먼저 사용하고 갱신은 하나의 작업자에게 맡긴다.
 
     없는 파일의 대기는 load()에서만 한다. force=True는 명시적 동기 갱신이다.
     """
-    global _last_error, _retry_after
-    if not _update_all_lock.acquire(blocking=False):
+    lock = _update_lock(dev)
+    if not lock.acquire(blocking=False):
         if force:
             started = time.perf_counter()
-            with _update_all_lock:
+            with lock:
                 profile_wait("data_refresh", started)
-            if not _all_saved():
-                raise DataError(i18n.t("data.noData", error=_last_error or i18n.t("common.unknownError")))
-        return data_message()
+            if not _all_saved(dev):
+                raise DataError(i18n.t("data.noData", error=_last_errors[dev] or i18n.t("common.unknownError")))
+        return data_message(dev)
     handed_off = False
     try:
-        meta = _read_meta()
+        meta = _read_meta(dev)
         if not force:
             # 저장본이 없으면 이번 실행의 첫 시도는 파일의 next_try 를 따르지 않는다
-            # (인터넷을 고치고 다시 켰는데 최대 60분 빈 화면이 되지 않게). 실행 중 대기는 _retry_after.
-            retry_pending = (time.monotonic() < _retry_after if _retry_after
-                             else time.time() < meta["next_try"] and _all_saved())
+            # (인터넷을 고치고 다시 켰는데 최대 60분 빈 화면이 되지 않게). 실행 중 대기는 _retry_afters.
+            retry_pending = (time.monotonic() < _retry_afters[dev] if _retry_afters[dev]
+                             else time.time() < meta["next_try"] and _all_saved(dev))
             if retry_pending:
-                return data_message()
-            if 0 <= time.time() - meta["checked_at"] < CHECK_HOURS * 3600 and _all_saved():
+                return data_message(dev)
+            if 0 <= time.time() - meta["checked_at"] < CHECK_HOURS * 3600 and _all_saved(dev):
                 profile_event("update_all_start", force=False)
                 for name in DATA_FILES:
                     profile_event("data_skipped_fresh", file=name)
                 profile_event("update_all_end", skipped="fresh", failed=False)
-                return data_message()
+                return data_message(dev)
         if force:
-            message = _update_all(force)
-            if not _all_saved():
-                raise DataError(i18n.t("data.noData", error=_last_error or i18n.t("common.unknownError")))
+            message = _update_all(force, dev)
+            if not _all_saved(dev):
+                raise DataError(i18n.t("data.noData", error=_last_errors[dev] or i18n.t("common.unknownError")))
             return message
         # 상태 플래그는 thread 시작 전에 올려 매우 빠른 첫 poll도 놓치지 않게 한다.
         _data_activity(1)
         try:
-            threading.Thread(target=_refresh_worker, name="tarkov-data", daemon=True).start()
+            threading.Thread(target=_refresh_worker, args=(dev,), name=f"tarkov-data-{dev}", daemon=True).start()
         except Exception as error:
             _data_activity(-1)
-            _last_error = _error_summary(error)
-            _retry_after = time.monotonic() + RETRY_START_SECONDS
-            return data_message()
+            _last_errors[dev] = _error_summary(error)
+            _retry_afters[dev] = time.monotonic() + RETRY_START_SECONDS
+            return data_message(dev)
         handed_off = True
-        return data_message()
+        return data_message(dev)
     finally:
         if not handed_off:
-            _update_all_lock.release()
+            lock.release()
 
 
-def _refresh_worker() -> None:
+def _refresh_worker(dev: str = GAME_MODE) -> None:
     try:
-        _update_all(False)
+        _update_all(False, dev)
     except Exception:
         pass  # 오류 내용과 재시도 시각은 _update_all에서 보존한다.
     finally:
         _data_activity(-1)
-        _update_all_lock.release()
+        _update_lock(dev).release()
 
 
-def _update_all(force: bool) -> str:
-    global _last_error, _retry_after, _data_revision
-    meta = _read_meta()
+def _update_all(force: bool, dev: str = GAME_MODE) -> str:
+    global _data_revision
+    meta = _read_meta(dev)
     started = time.perf_counter()
     profile_event("update_all_start", force=force)
     _data_activity(1)
@@ -641,90 +659,92 @@ def _update_all(force: bool) -> str:
         results = {}
         for name in DATA_FILES:
             # 존재 여부만으로 판단하지 않는다. 손상 본문에는 옛 ETag를 보내지 않는다.
-            etag = meta["files"].get(name, {}).get("etag") if _usable(name) else None
-            results[name] = _fetch_if_changed(name, etag)
+            etag = meta["files"].get(name, {}).get("etag") if _usable(name, dev) else None
+            results[name] = _fetch_if_changed(name, etag, dev)
             if results[name][0] is not None:
                 # 일부만 온 데이터는 아무 파일도 쓰기 전에 실패 처리 → 옛 저장본·옛 ETag·확인 시각 유지 (DATA-01)
-                _check_not_partial(name, results[name][0])
+                _check_not_partial(name, results[name][0], dev)
         changed = []
         for name, (data, etag) in results.items():
             write_started = time.perf_counter()
             try:
                 if data is not None:
-                    _write_json(_cache_path(name), _compact_cache(name, data))
-                    _loaded.pop(name, None)
+                    _write_json(_cache_path(name, dev), _compact_cache(name, data))
+                    _loaded.pop((dev, name), None)
                     _data_revision += 1
                     changed.append(name)
                 elif name in COMPACT_CACHE_FILES:
-                    cached = _read_saved(name)
+                    cached = _read_saved(name, dev)
                     compact = _compact_cache(name, cached)
                     if compact != cached:
-                        _write_json(_cache_path(name), compact)
-                        _loaded.pop(name, None)
+                        _write_json(_cache_path(name, dev), compact)
+                        _loaded.pop((dev, name), None)
                         _data_revision += 1
                 meta["files"][name] = {"etag": etag}
             finally:
                 profile_event("data_write", file=name, duration_ms=(time.perf_counter() - write_started) * 1000)
         # 마지막 성공 시각은 본문과 메타데이터를 모두 저장했을 때만 갱신한다.
         updated_meta = {**meta, "checked_at": time.time(), "retry_wait": 0, "next_try": 0}
-        _write_json(META_FILE, updated_meta)
-        _last_error = None
-        _retry_after = 0.0
+        _write_json(_meta_file(dev), updated_meta)
+        _last_errors[dev] = None
+        _retry_afters[dev] = 0.0
         return i18n.t("data.updated", names=", ".join(changed)) if changed else i18n.t("data.upToDate")
     except Exception as error:  # 인터넷 끊김, 서버 장애 등
-        _last_error = _error_summary(error)
+        _last_errors[dev] = _error_summary(error)
         meta["retry_wait"] = min(max(meta["retry_wait"] * 2, RETRY_START_SECONDS), RETRY_MAX_SECONDS)
         meta["next_try"] = time.time() + meta["retry_wait"]
-        _retry_after = time.monotonic() + meta["retry_wait"]
+        _retry_afters[dev] = time.monotonic() + meta["retry_wait"]
         try:
-            _write_json(META_FILE, meta)
+            _write_json(_meta_file(dev), meta)
         except Exception:
             pass  # 쓰기 금지/잠금이어도 기존 저장본은 계속 제공한다.
-        if _all_saved():
-            return data_message()
-        raise DataError(i18n.t("data.noData", error=_last_error)) from error
+        if _all_saved(dev):
+            return data_message(dev)
+        raise DataError(i18n.t("data.noData", error=_last_errors[dev])) from error
     finally:
         _data_activity(-1)
         _data_revision += 1  # 304와 실패 안내도 퀘스트 응답 cache에 반영한다.
         profile_event("update_all_end", duration_ms=(time.perf_counter() - started) * 1000,
-                      failed=bool(_last_error))
+                      failed=bool(_last_errors[dev]), dev=dev)
 
 
-_loaded: dict = {}  # 파일 이름 → (수정 시각, 내용). 같은 파일을 여러 번 읽지 않게
+_loaded: dict = {}  # (데이터, 파일 이름) → (수정 시각, 내용). 같은 파일을 여러 번 읽지 않게
 
 
-def load(name: str):
-    """유효한 파일은 갱신 잠금을 잡지 않고 읽는다. 없는 파일만 기다린다."""
+def load(name: str, dev: str = GAME_MODE):
+    """유효한 파일은 갱신 잠금을 잡지 않고 읽는다. 없는 파일만 기다린다.
+    dev: "pve"(기본) 또는 "regular"(PvP·시즌). PvP 데이터는 처음 부를 때 받는다"""
     try:
-        return _read_saved(name)
+        return _read_saved(name, dev)
     except DataError:
-        update_all()
+        update_all(dev=dev)
         started = time.perf_counter()
-        with _update_all_lock:
+        with _update_lock(dev):
             profile_wait("data_refresh", started)
         try:
-            return _read_saved(name)
+            return _read_saved(name, dev)
         except DataError as error:
-            if _last_error:
-                raise DataError(i18n.t("data.noData", error=_last_error)) from error
+            if _last_errors[dev]:
+                raise DataError(i18n.t("data.noData", error=_last_errors[dev])) from error
             raise
 
 
-def _read_saved(name: str):
-    path = _cache_path(name)
+def _read_saved(name: str, dev: str = GAME_MODE):
+    path = _cache_path(name, dev)
+    key = (dev, name)
     for attempt in range(3):
         try:
             stat = path.stat()
             mtime = (stat.st_mtime_ns, stat.st_size)
-            hit = _loaded.get(name)
+            hit = _loaded.get(key)
             if hit and hit[0] == mtime:
                 return hit[1]
             data = json.loads(path.read_text(encoding="utf-8"))
             _validate_data(name, data)
-            _loaded[name] = (mtime, data)
+            _loaded[key] = (mtime, data)
             return data
         except PermissionError as error:
-            hit = _loaded.get(name)
+            hit = _loaded.get(key)
             if hit:
                 return hit[1]  # 백신의 일시 잠금 동안 이미 확인한 메모리 저장본 사용
             # Windows: 다른 쪽이 막 새 파일로 바꾸는 중이면 잠깐 못 읽음 → 조금 뒤 다시
@@ -743,18 +763,18 @@ class Translator:
     그 언어 번역이 없으면 영어, 영어도 없으면 키를 그대로 돌려준다.
     """
 
-    def __init__(self, kind: str, lang: str | None = None):
+    def __init__(self, kind: str, lang: str | None = None, dev: str = GAME_MODE):
         self.lang = lang or i18n.current_lang()
-        self.main = load(f"{kind}_{self.lang}")
-        self.en = load(f"{kind}_en")
+        self.main = load(f"{kind}_{self.lang}", dev)
+        self.en = load(f"{kind}_en", dev)
 
     def __call__(self, key: str) -> str:
         return self.main.get(key) or self.en.get(key) or key
 
 
-def get_tasks() -> tuple[dict, Translator]:
+def get_tasks(dev: str = GAME_MODE) -> tuple[dict, Translator]:
     """퀘스트 사전(id → 정보)과 번역기를 돌려준다."""
-    return load("tasks")["tasks"], Translator("tasks")
+    return load("tasks", dev)["tasks"], Translator("tasks", dev=dev)
 
 
 # 이 파일을 직접 실행하면 간단한 테스트를 한다.
