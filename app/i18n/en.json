@@ -149,7 +149,7 @@
     "searchPlaceholder": "Search by quest, trader, objective or item",
     "searchClear": "Clear search",
     "searchEmpty": "No quests found.",
-    "footerPrestige": "Records since prestige on {date}",
+    "footerReset": "Records since the character was created on {date}",
     "footerAllLogs": "Based on all remaining logs",
     "loadFailed": "Couldn't load the data. {error}",
     "retryLater": "Retrying shortly.",
@@ -508,6 +508,8 @@
     "mode_season": "Seasonal"
   },
   "topbar": {
+    "modeSeason": "Season",
+    "modeMoving": "Switching to {mode}…",
     "clockNight": "Tarkov in-game time (night)",
     "clockDay": "Tarkov in-game time (day)",
     "stateOff": "Game not running",

@@ -149,7 +149,7 @@
     "searchPlaceholder": "퀘스트 이름·상인·목표·아이템으로 찾기",
     "searchClear": "검색 지우기",
     "searchEmpty": "찾는 퀘스트가 없어요.",
-    "footerPrestige": "프레스티지 {date} 이후 기록",
+    "footerReset": "캐릭터 생성 {date} 이후 기록",
     "footerAllLogs": "남아 있는 로그 전체 기준",
     "loadFailed": "정보를 불러오지 못했어요. {error}",
     "retryLater": "잠시 후 다시 시도해요.",
@@ -508,6 +508,8 @@
     "mode_season": "시즌"
   },
   "topbar": {
+    "modeSeason": "시즌",
+    "modeMoving": "{mode} 모드로 이동 중…",
     "clockNight": "타르코프 게임 속 시각 (밤)",
     "clockDay": "타르코프 게임 속 시각 (낮)",
     "stateOff": "게임 꺼짐",

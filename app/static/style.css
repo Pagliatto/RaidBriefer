@@ -1744,8 +1744,8 @@ button.setup-trader-count.open .icon { transform: rotate(180deg); }
 @media (pointer: coarse), (max-width: 900px) { .wiki-link { min-width: 32px; min-height: 40px; } }
 
 /* Signal 상태 마크와 고정 폭 상단바 (960px 기준). 파문은 슬롯 밖까지 표시. */
-.topbar { gap: 8px; }
-.topbar h1 { flex: 0 0 150px; width: 150px; margin-inline-end: 0; white-space: nowrap; }
+.topbar { gap: 6px; }  /* 게임 모드 표시가 들어가 8 → 6px (영어 화면 960px 한 줄) */
+.topbar h1 { flex: 0 0 140px; width: 140px; margin-inline-end: 0; white-space: nowrap; }
 .topbar .state-pill { flex: 0 0 190px; width: 190px; min-width: 0; gap: 10px; overflow: visible; }
 #raid-state-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar .raid-time {
@@ -2709,3 +2709,66 @@ button.goal-check:hover { border-color: var(--ok); }
 .drawer-quest-tag { flex: none; font-size: 11px; font-weight: 600; color: var(--text-faint); }
 .drawer-quest-heading .pick-toggle { margin-top: 0; }
 .drawer-subdivider { padding: 4px 12px; font-size: 11px; font-weight: 600; color: var(--text-faint); border-top: 1px solid var(--border); }
+
+/* 게임 모드별 색 (2026-11-29 사용자 확정: PvE 민트·PvP 구리·시즌 보라, game-modes.md 12번)
+   바탕·강조색만 바뀜. 뜻 있는 색(정상 초록·주의 노랑·오류 빨강·로비 파랑)·맵 색은 세 모드 같음 */
+:root[data-mode="pvp"] {
+  --bg: #14110d;
+  --surface: #1d1913;
+  --surface-2: #27221a;
+  --surface-3: #332c21;
+  --border: #4a3f2f;
+  --border-strong: #74644d;
+  --accent: #e8a96b;
+  --accent-bg: #3a2a1b;
+  --accent-ink: #241508;
+}
+:root[data-mode="season"] {
+  --bg: #120f19;
+  --surface: #1a1623;
+  --surface-2: #231e2f;
+  --surface-3: #2e283c;
+  --border: #40375a;
+  --border-strong: #675b88;
+  --accent: #bca4ff;
+  --accent-bg: #2b2246;
+  --accent-ink: #180f2a;
+}
+/* 상단바 아래 얇은 모드 색 선 */
+.sticky-top { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* 상단바 게임 모드 표시: 세 모드 중 지금 모드만 밝게. 상태 표시라 버튼처럼 반응하지 않음 (툴팁 없음, 사용자) */
+.mode-strip {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  flex: none;
+}
+.mode-chip { padding: 3px 6px; border-radius: 999px; color: var(--text-faint); }
+.mode-chip.current { background: var(--accent-bg); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* 모드가 바뀐 뒤 잠깐 뜨는 안내 '<모드>로 이동 중' (화면을 막지 않음) */
+.mode-toast {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent), var(--shadow-popover);
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.mode-toast.hide { opacity: 0; }

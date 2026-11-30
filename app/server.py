@@ -254,7 +254,8 @@ def home():
         lang = i18n.current_lang()
     except settings.DataReadError:
         lang = i18n.system_lang()
-    return render_template("index.html", lang=lang, i18n=i18n.bundle(lang), t=lambda key, **v: i18n.t(key, lang, **v))
+    return render_template("index.html", lang=lang, i18n=i18n.bundle(lang), t=lambda key, **v: i18n.t(key, lang, **v),
+                           view_mode=view_mode.get())  # 첫 화면부터 그 모드 색 (깜빡임 없이)
 
 
 @app.get("/favicon.<any(ico,svg):ext>")

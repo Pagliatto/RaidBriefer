@@ -753,7 +753,10 @@ function render() {
   }
 
   let footer = data.data_message + " · " +
-    (data.prestige_since ? t("quest.footerPrestige", { date: data.prestige_since }) : t("quest.footerAllLogs"));
+    (data.prestige_since
+      // 세 모드 모두 '캐릭터 생성 이후' (프레스티지도 새 캐릭터를 만듦, 2026-11-30 사용자)
+      ? t("quest.footerReset", { date: data.prestige_since })
+      : t("quest.footerAllLogs"));
   document.getElementById("footer").textContent = footer;
   updateQuestChangeDots();
   observeQuestChanges();
