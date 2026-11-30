@@ -9,8 +9,8 @@ const hideout = {
 };
 const HO_ICON = (id) => `https://assets.tarkov.dev/${id}-icon.webp`;
 
-const HIDEOUT_SEEN_KEY = "rb-hideout-seen";
-const HIDEOUT_CHANGES_KEY = "rb-hideout-changes";
+const HIDEOUT_SEEN_KEY = modeKey("rb-hideout-seen");  // 모드별 (app.js 의 퀘스트와 같은 이유)
+const HIDEOUT_CHANGES_KEY = modeKey("rb-hideout-changes");
 let hideoutBaseline = readQuestStorage(HIDEOUT_SEEN_KEY);
 if (hideoutBaseline && Object.values(hideoutBaseline).some((level) => !Number.isInteger(level) || level < 1)) {
   hideoutBaseline = null;
@@ -32,6 +32,7 @@ function saveHideoutChanges() {
 // notify=false: 내가 직접 바꾼 결과(레벨·확보·에디션·스위치)는 '새로 건설가능' 알림을 만들지 않고 기준만 갱신
 // (2026-11-21 사용자: 은신처 탭 점이 안 없어짐 — 내 조작마다 새 알림이 생겼음)
 function trackHideoutChanges(data, notify) {
+  if (otherModeData(data)) return;
   const next = Object.create(null);
   data.stations.filter((s) => s.next && s.buildable).forEach((s) => { next[s.id] = s.next.level; });
   if (hideoutBaseline && notify) {
