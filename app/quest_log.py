@@ -56,7 +56,7 @@ _LOG_TIME = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)")
 _MODE_REQUEST = re.compile(r"https://(gw-pv[ep][^/.:]*)\.escapefromtarkov\.com(?::\d+)?(/client/[^\s|?]*)")
 SEALED_AFTER_NS = 3600 * 10**9
 # 색인 형식 번호: 2 = 알림마다 로그 줄 시각(log_time) 추가 (2026-11-23). 옛 번호 색인은 버리고 다시 만든다
-INDEX_VERSION = 3  # 3 = 모드별 초기화 신호(signals) 추가 (2026-11-30)
+INDEX_VERSION = 4  # 3 = 모드별 초기화 신호(signals), 4 = 모드를 예/아니오 대신 "pve"/"pvp"/"season" (2026-11-30)
 REVALIDATE_SECONDS = 600  # 종료 폴더의 외부 수정은 요청을 막지 않고 10분마다 확인한다.
 
 
@@ -139,7 +139,8 @@ class _IndexState:
         self.sealed = {}
         self.newest = None
         self.revision_folder = None
-        self.sealed_events = []
+        self.sealed_events = []  # PvE (sealed_mode_events["pve"] 와 같은 목록)
+        self.sealed_mode_events = {mode: [] for mode in GAME_MODES}
         self.sealed_prestige = None
         self.sealed_signals = []  # 봉인 폴더들의 초기화 신호 전부
         self.dirty = False
@@ -218,7 +219,7 @@ def _restore_folder(cache, saved, signature, backend_signature):
         times = [datetime.fromisoformat(value) for value in timeline[0]]
         modes = timeline[1]
         if (len(times) != len(modes) or times != sorted(times)
-                or any(type(mode) is not bool for mode in modes)
+                or any(mode not in GAME_MODES for mode in modes)
                 or any(when.tzinfo is not None for when in times)):
             return False
         prestige = [datetime.fromisoformat(value) for value in saved["prestige"]]
@@ -238,7 +239,7 @@ def _restore_folder(cache, saved, signature, backend_signature):
             if (message_id is not None and not isinstance(message_id, str)
                     or not isinstance(quest_id, str) or type(kind) is not int or kind not in STATUS_NAMES
                     or trader is not None and not isinstance(trader, str)
-                    or type(mode) is not bool or when.tzinfo is not None or log_when.tzinfo is not None):
+                    or mode not in GAME_MODES or when.tzinfo is not None or log_when.tzinfo is not None):
                 return False
             events.append((message_id, {"quest_id": quest_id, "type": kind, "time": when,
                                         "log_time": log_when, "trader_id": trader}, mode))
@@ -286,10 +287,13 @@ def _save_index(state):
 
 def _rebuild_aggregate(state):
     # 폴더 열거 순서와 파일 내 순서를 유지해야 중복 _id와 같은 시각의 결과도 같다.
-    state.sealed_events = [((state.folders[folder], position), message_id, event)
-                           for folder, cache in state.sealed.items()
-                           for position, (message_id, event, mode) in enumerate(cache.events) if mode]
-    state.sealed_events.sort(key=lambda item: item[0])
+    state.sealed_mode_events = {mode: [] for mode in GAME_MODES}
+    for folder, cache in state.sealed.items():
+        for position, (message_id, event, mode) in enumerate(cache.events):
+            state.sealed_mode_events[mode].append(((state.folders[folder], position), message_id, event))
+    for found in state.sealed_mode_events.values():
+        found.sort(key=lambda item: item[0])
+    state.sealed_events = state.sealed_mode_events["pve"]
     state.sealed_prestige = max((cache.prestige for cache in state.sealed.values()
                                  if cache.prestige is not None), default=None)
     state.sealed_signals = [signal for cache in state.sealed.values() for signal in cache.signals]
@@ -439,7 +443,7 @@ def mode_timeline(folder: Path, *, _signature=None, _cache=None) -> tuple:
             # 모드 고르기 요청은 항상 PvP 주소로 감 → 판단에서 뺌 (로그에는 끝에 '.' 이 붙어 기록됨: /client/game/mode.)
             if not request or when is None or request[2].rstrip("/.") == "/client/game/mode":
                 continue
-            events.append((when, request[1].startswith("gw-pve")))
+            events.append((when, _host_mode(request[1])))
         return sorted(events, key=lambda event: event[0])
 
     folder_cache = _cache if _cache is not None else _folder_cache_for(folder)
@@ -487,7 +491,11 @@ def request_mode(line: str) -> str | None:
     request = _MODE_REQUEST.search(line)
     if not request or request[2].rstrip("/.,") == "/client/game/mode":
         return None
-    host = request[1]
+    return _host_mode(request[1])
+
+
+def _host_mode(host: str) -> str:
+    """서버 이름(gw-pve… / gw-pvp-season… / gw-pvp…) → 게임 모드"""
     if host.startswith("gw-pve"):
         return "pve"
     if host.startswith("gw-pvp-season"):
@@ -523,12 +531,17 @@ def confirmed_resets(signals) -> dict[str, list[datetime]]:
     return result
 
 
-def is_pve(timeline: tuple, when: datetime | None) -> bool:
+def mode_at(timeline: tuple, when: datetime | None) -> str:
+    """그 시각 바로 전 플레이 요청의 게임 모드. 모르면 "pve" (데이터를 버리지 않는 쪽, 지금까지와 같음)"""
     if when is None:
-        return True
+        return "pve"
     times, modes = timeline
     index = bisect_right(times, when) - 1
-    return index < 0 or modes[index]
+    return "pve" if index < 0 else modes[index]
+
+
+def is_pve(timeline: tuple, when: datetime | None) -> bool:
+    return mode_at(timeline, when) == "pve"
 
 
 
@@ -576,7 +589,7 @@ def _prime_backend(cache, backend, signature):
             when = line_time(line)
             request = _MODE_REQUEST.search(line)
             if when is not None and request and request[2].rstrip("/.") != "/client/game/mode":
-                requests.append((line[:23], when, request[1].startswith("gw-pve")))
+                requests.append((line[:23], when, _host_mode(request[1])))
     # LogTail의 문자열 시각 정렬 뒤 datetime 정렬과 동률 순서까지 맞춘다.
     requests.sort(key=lambda item: item[0])
     requests.sort(key=lambda item: item[1])
@@ -638,7 +651,7 @@ def _refresh_folder(folder, cache, files, signature):
             continue
         for batch in (parsed, (last,) if last is not None else ()):
             for message_id, event in batch:
-                events.append((message_id, event, is_pve(timeline, _log_time(event))))
+                events.append((message_id, event, mode_at(timeline, _log_time(event))))
     if not complete:
         # 읽기 실패는 삭제가 아니다. 마지막으로 확인한 결과를 유지하고 다시 시도한다.
         cache.complete = False
@@ -906,26 +919,29 @@ def log_rev() -> str:
         return _revision_snapshot  # 파일 잠금은 기록 삭제/새 revision으로 취급하지 않는다.
 
 
-def read_quest_events(since: datetime | None = None) -> list[dict]:
-    """봉인 집계와 활성 폴더를 기존 순서로 합치고 필터 뒤에 중복 제거한다."""
+def read_quest_events(since: datetime | None = None, mode: str = "pve") -> list[dict]:
+    """봉인 집계와 활성 폴더를 기존 순서로 합치고 필터 뒤에 중복 제거한다.
+    mode: 그 게임 모드의 퀘스트 기록만 (기본 PvE). since 가 없으면 그 모드의 마지막 초기화부터"""
+    if mode not in GAME_MODES:
+        raise ValueError(f"unknown game mode: {mode!r}")  # i18n-ok 개발용 오류
     if since is None:
-        since = last_prestige() or datetime.min
+        since = (last_prestige() if mode == "pve" else reset_status(mode)[0]) or datetime.min
     with _log_cache_lock:
         state = _refresh_index()
         active = [((state.folders[folder], position), message_id, event)
                   for folder, cache in state.active.items()
-                  for position, (message_id, event, mode) in enumerate(cache.events) if mode]
+                  for position, (message_id, event, event_mode) in enumerate(cache.events) if event_mode == mode]
         active.sort(key=lambda item: item[0])
         events = {}
-        for _, message_id, event in heapq.merge(state.sealed_events, active, key=lambda item: item[0]):
+        for _, message_id, event in heapq.merge(state.sealed_mode_events[mode], active, key=lambda item: item[0]):
             if _log_time(event) >= since:  # 프레스티지 시각(로그 줄)과 같은 시계로 비교
                 events[message_id] = dict(event)
         return sorted(events.values(), key=lambda event: event["time"])
 
 
-def current_quest_status(since: datetime | None = None) -> dict[str, dict]:
+def current_quest_status(since: datetime | None = None, mode: str = "pve") -> dict[str, dict]:
     """퀘스트 id → {상태, 마지막 기록 시각}. 마지막 기록이 이긴다."""
-    return status_from_events(read_quest_events(since))
+    return status_from_events(read_quest_events(since, mode))
 
 
 def missing_starts(events: list[dict]) -> set[str]:
