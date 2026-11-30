@@ -508,6 +508,8 @@
     "mode_season": "시즌"
   },
   "topbar": {
+    "modeSeason": "시즌",
+    "modeMoving": "{mode} 모드로 이동 중…",
     "clockNight": "타르코프 게임 속 시각 (밤)",
     "clockDay": "타르코프 게임 속 시각 (낮)",
     "stateOff": "게임 꺼짐",

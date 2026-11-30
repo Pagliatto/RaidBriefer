@@ -508,6 +508,8 @@
     "mode_season": "Seasonal"
   },
   "topbar": {
+    "modeSeason": "Season",
+    "modeMoving": "Switching to {mode}…",
     "clockNight": "Tarkov in-game time (night)",
     "clockDay": "Tarkov in-game time (day)",
     "stateOff": "Game not running",

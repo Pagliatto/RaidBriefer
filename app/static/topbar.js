@@ -201,6 +201,33 @@ const logReadingNotice = (() => {
   };
 })();
 
+// ---------- 게임 모드 표시 (세 모드 중 지금 모드만 밝게) + 바뀐 뒤 '이동 중' 안내 ----------
+const MODE_MOVED_KEY = "raidbriefer-mode-moved";
+const MODE_TOAST_MS = 1500;
+function drawGameMode(mode) {
+  if (!["pve", "pvp", "season"].includes(mode)) return;
+  document.documentElement.dataset.mode = mode;  // 색 (style.css :root[data-mode])
+  document.querySelectorAll("#mode-strip .mode-chip").forEach((chip) => {
+    chip.classList.toggle("current", chip.dataset.mode === mode);
+  });
+}
+drawGameMode(document.documentElement.dataset.mode);
+(() => {
+  let from = null;
+  try {
+    from = sessionStorage.getItem(MODE_MOVED_KEY);
+    sessionStorage.removeItem(MODE_MOVED_KEY);
+  } catch (error) { /* 저장소를 못 쓰면 안내 없이 */ }
+  // 안내는 새 화면이 실제로 보여 주는 모드로. 새로고침을 기다리는 사이 원래 모드로 돌아왔으면 안내 안 함
+  const moved = document.documentElement.dataset.mode;
+  if (!["pve", "pvp", "season"].includes(from) || !["pve", "pvp", "season"].includes(moved) || moved === from) return;
+  const toast = el("div", "mode-toast", t("topbar.modeMoving", { mode: t(`report.mode_${moved}`) }));
+  toast.setAttribute("role", "status");
+  document.body.append(toast);
+  setTimeout(() => toast.classList.add("hide"), MODE_TOAST_MS);
+  setTimeout(() => toast.remove(), MODE_TOAST_MS + 400);
+})();
+
 let statePollPromise = null;
 let statePollTimer = null;
 let statePollSequence = 0;
@@ -224,9 +251,12 @@ function pollState() {
         // 게임 모드가 바뀌면(PvE·PvP·시즌 = 다른 캐릭터) 퀘스트·지도·은신처·체크를 모두 그 모드로 다시 불러옴.
         // 모드는 로비의 모드 고르기에서만 바뀌어 레이드 중에 새로고침되는 일은 없음
         if (topbar.state.view_mode && next.view_mode && next.view_mode !== topbar.state.view_mode) {
+          // 떠나는 모드를 적어 둠. 새 화면은 자기 모드(data-mode)와 비교해 실제로 다를 때만 안내 (Codex 121)
+          try { sessionStorage.setItem(MODE_MOVED_KEY, topbar.state.view_mode); } catch (error) { /* 안내만 빠짐 */ }
           location.reload();
           return false;
         }
+        drawGameMode(next.view_mode);
         if (next.status !== "lobby" || next.cancelled) {
           topbar.endedUntil = 0;
         } else if (topbar.state.status === "raid") {
