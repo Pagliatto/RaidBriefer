@@ -23,8 +23,17 @@ const state = {
 };
 
 // 직전 목록과 미확인 변경을 분리: 재시작·재렌더 후에도 배지와 1회 강조를 유지.
-const QUEST_SEEN_KEY = "rb-quest-seen";
-const QUEST_CHANGES_KEY = "rb-quest-changes";
+// 모드(PvE·PvP·시즌)마다 따로 저장: 한 칸을 같이 쓰면 모드를 바꿀 때마다 다른 캐릭터 목록과 비교해
+// 퀘스트·은신처 '새 알림'이 매번 쏟아졌음. 화면은 모드가 바뀌면 새로고침되므로 처음 받은 모드(data-mode)가 이 화면의 모드
+const PAGE_MODE = document.documentElement.dataset.mode || "pve";
+const modeKey = (base) => `${base}-${PAGE_MODE}`;
+// 서버가 다른 모드 목록을 준 순간(모드가 막 바뀌어 새로고침 직전)에는 기준과 비교하지 않음
+const otherModeData = (data) => !!data.view_mode && data.view_mode !== PAGE_MODE;
+try {  // 모드 구분 없던 옛 칸 (v2.0.0): 어느 모드 것인지 알 수 없어 버림 → 각 모드는 처음 볼 때 알림 없이 기준만 잡음
+  ["rb-quest-seen", "rb-quest-changes", "rb-hideout-seen", "rb-hideout-changes"].forEach((key) => localStorage.removeItem(key));
+} catch (err) { /* 저장소가 막혀도 계속 */ }
+const QUEST_SEEN_KEY = modeKey("rb-quest-seen");
+const QUEST_CHANGES_KEY = modeKey("rb-quest-changes");
 const QUEST_CHANGE_LABEL = {
   in_progress: "quest.changeNew", completed: "quest.changeCompleted", failed: "quest.changeFailed",
 };
@@ -53,6 +62,7 @@ function saveQuestChanges() {
   } catch (err) { /* 저장소가 막혀도 이번 실행에서는 계속 동작 */ }
 }
 function trackQuestChanges(data) {
+  if (otherModeData(data)) return;
   const next = Object.create(null);
   Object.keys(QUEST_CHANGE_LABEL).forEach((status) => {
     data[status].forEach((q) => { next[q.id] = status; });

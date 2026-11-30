@@ -275,7 +275,8 @@ def api_quests():
         raise
     except Exception as error:  # 화면에 오류 안내를 보여주기 위해
         return _failed("server.questsFailed", error)
-    return jsonify({**data, "data_message": tarkov_api.data_message()})
+    # view_mode: 이 목록이 어느 모드 것인지 (화면의 '새 알림' 기준이 모드별이라 다른 모드 목록이면 비교하지 않음)
+    return jsonify({**data, "data_message": tarkov_api.data_message(), "view_mode": view_mode.get()})
 
 
 @app.route("/api/quest-catalog")
@@ -414,7 +415,7 @@ def map_svg(name):
 def api_hideout():
     """은신처: 시설마다 지금 레벨 + 다음 레벨 재료·조건, 다음 레벨 재료 합계"""
     try:
-        return jsonify(hideout.build())
+        return jsonify({**hideout.build(), "view_mode": view_mode.get()})  # 어느 모드 것인지 (퀘스트와 같은 이유)
     except settings.DataReadError:
         raise
     except Exception as error:

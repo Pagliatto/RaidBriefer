@@ -250,9 +250,11 @@ function pollState() {
         const questLog = next.quest_rev !== topbar.state.quest_rev; // 퀘스트 알림 로그가 늘어남
         // 게임 모드가 바뀌면(PvE·PvP·시즌 = 다른 캐릭터) 퀘스트·지도·은신처·체크를 모두 그 모드로 다시 불러옴.
         // 모드는 로비의 모드 고르기에서만 바뀌어 레이드 중에 새로고침되는 일은 없음
-        if (topbar.state.view_mode && next.view_mode && next.view_mode !== topbar.state.view_mode) {
+        // 화면을 받은 모드(PAGE_MODE, app.js)와 비교: 첫 확인 전에 모드가 바뀐 경우도 새로고침 (Codex 127.
+        // 안 하면 화면 모드가 옛 모드로 남아 퀘스트·은신처 알림 기준이 계속 멈춤)
+        if (next.view_mode && next.view_mode !== PAGE_MODE) {
           // 떠나는 모드를 적어 둠. 새 화면은 자기 모드(data-mode)와 비교해 실제로 다를 때만 안내 (Codex 121)
-          try { sessionStorage.setItem(MODE_MOVED_KEY, topbar.state.view_mode); } catch (error) { /* 안내만 빠짐 */ }
+          try { sessionStorage.setItem(MODE_MOVED_KEY, PAGE_MODE); } catch (error) { /* 안내만 빠짐 */ }
           location.reload();
           return false;
         }
