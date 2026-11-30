@@ -15,10 +15,10 @@ import threading
 from concurrent.futures import Future
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, render_template, request, send_file
+from flask import Flask, abort, g, jsonify, render_template, request, send_file
 from werkzeug.exceptions import HTTPException
 
-from app import alerts, brightness, cleanup, game_state, hideout, i18n, updater, map_views, paths, progress, quest_log, raid_pick, quests, report_log, settings, shot_clean, shot_watch, story, story_places, tarkov_api
+from app import alerts, brightness, cleanup, game_state, hideout, i18n, updater, map_views, map_watch, paths, progress, quest_log, raid_pick, quests, report_log, settings, shot_clean, shot_watch, story, story_places, tarkov_api, view_mode
 
 from app.version import VERSION
 
@@ -110,7 +110,7 @@ _install_startup_profile()
 
 # 로그 전체를 읽는 데 1초쯤 걸려서, 퀘스트 알림 로그가 그대로면 계산한 결과를 재사용
 # (로그가 바뀌면 바로 다시 계산. 혹시 몰라 1분이 지나도 다시)
-_cache = {"at": 0.0, "data": None, "rev": None, "data_rev": None}
+_cache = {"at": 0.0, "data": None, "rev": None, "data_rev": None, "mode": None}
 CACHE_SECONDS = 60
 _quests_cache_lock = threading.Lock()
 _quests_cache_epoch = 0
@@ -126,16 +126,17 @@ def _invalidate_quests_cache():
 
 def _quests_data():
     global _cache, _quests_flight
+    mode = view_mode.get()  # 게임 모드가 바뀌면 다른 결과 (같은 퀘스트 번호라도 모드마다 진행이 다름)
     while True:
         rev = quest_log.log_rev()
         data_rev = tarkov_api.data_revision()
         with _quests_cache_lock:
             cached = _cache
             if (cached["data"] is not None and cached["rev"] == rev
-                    and cached["data_rev"] == data_rev
+                    and cached["data_rev"] == data_rev and cached["mode"] == mode
                     and time.time() - cached["at"] <= CACHE_SECONDS):
                 return cached["data"]
-            key = (rev, data_rev, _quests_cache_epoch)
+            key = (rev, data_rev, _quests_cache_epoch, mode)
             owner = _quests_flight is None
             if owner:
                 _quests_flight = (key, Future())
@@ -162,7 +163,7 @@ def _quests_data():
         with _quests_cache_lock:
             # 계산 중 설정/진행 기록이 바뀌었다면 그 무효화를 옛 결과로 덮지 않는다.
             if _quests_cache_epoch == key[2]:
-                _cache = {"data": data, "at": time.time(), "rev": rev, "data_rev": data_rev}
+                _cache = {"data": data, "at": time.time(), "rev": rev, "data_rev": data_rev, "mode": mode}
             future.set_result(data)
             _quests_flight = None
         return data
@@ -192,6 +193,21 @@ def require_json_object():
             abort(413)
     if request.method == "POST" and not isinstance(request.get_json(silent=True), dict):
         return jsonify({"error": i18n.t("server.badRequest", lang=i18n.system_lang())}), 400
+
+
+@app.before_request
+def follow_game_mode():
+    """요청마다 보여 줄 게임 모드를 한 번 정한다 (view_mode.py). 데이터·기록은 이 모드로 읽음.
+    위치 편집 도구는 개발용이라 늘 PvE"""
+    editor = request.path == "/api/editor" or request.path.startswith("/api/editor/")
+    g.view_mode_token = view_mode.begin("pve" if editor else view_mode.detect())
+
+
+@app.teardown_request
+def end_game_mode(error=None):
+    token = g.pop("view_mode_token", None)
+    if token is not None:
+        view_mode.end(token)
 
 
 @app.errorhandler(settings.DataReadError)
@@ -272,11 +288,19 @@ def api_quest_catalog():
         return _failed("server.catalogFailed", error)
 
 
+def _mode_mismatch(body) -> bool:
+    """화면이 보낸 게임 모드(mode)가 지금 서버가 보여 주는 모드와 다른지. 안 보냈으면 확인하지 않음"""
+    mode = body.get("mode")
+    return mode is not None and mode != view_mode.get()
+
+
 @app.route("/api/log-gap/ok", methods=["POST"])
 def api_log_gap_ok():
     """'로그가 지워진 것 같아요' 안내 확인: 지금 단서가 된 퀘스트들을 '확인함'으로 저장"""
     body = request.get_json(silent=True) or {}
     ids = body.get("ids")
+    if _mode_mismatch(body):
+        return jsonify({"error": i18n.t("server.modeChanged")}), 409
     if not isinstance(ids, list) or len(ids) > 1000 or not all(isinstance(i, str) and 0 < len(i) <= 100 for i in ids):
         return jsonify({"error": i18n.t("server.badRequest")}), 400
     for quest_id in ids:
@@ -405,7 +429,8 @@ def api_reset():
     # 설정 파일을 덮을 수 있는지 먼저 확인해 진행 기록만 지워지고 멈추지 않게 한다.
     # 손상 파일(broken 백업 있음)은 새로 씀, 잠김·백업 실패는 지금처럼 503.
     settings.can_reset()
-    progress.reset_all()
+    for mode in progress.MODES:  # 전체 초기화: 모든 게임 모드의 체크 기록
+        progress.reset_all(mode=mode)
     raid_pick.change(clear=True)
     settings.reset()
     _invalidate_quests_cache()
@@ -480,6 +505,8 @@ def api_state():
     state["log_reading"] = quest_log.log_reading()
     state["position"] = shot_watch.latest()  # 스크린샷 파일 이름의 내 위치 (레이드 중, 최근 30초 것만)
     state["pick"] = raid_pick.current()  # '이번 판' 고른 퀘스트 (레이드가 끝나면 여기서 풀림)
+    state["view_mode"] = view_mode.get()  # 화면이 보여 주는 게임 모드 (로그로 안 지금 모드, 모르면 마지막 모드)
+    state["game_mode"] = map_watch.current_mode()  # 로그로 안 지금 모드 (모르면 null)
     # 알림함: 코드만 (alerts.py). 개발용 정보는 소스 실행일 때만
     state["alerts"] = alerts.collect(state.get("log_problem"), state.get("status") != game_state.GAME_OFF)
     report_log.note_alerts(state["alerts"])
@@ -636,7 +663,8 @@ def api_whats_new():
     last_seen = current["last_seen_version"]
     versions = ([entry for entry in available if updater._ver(entry["version"]) > updater._ver(last_seen)]
                 if last_seen else available[:3])
-    show = bool(current["setup_done"] and versions)
+    # 지금 보여 주는 모드의 처음 설정을 끝냈으면 (PvP·시즌만 하는 사람도 새 소식을 보게, Codex 120)
+    show = bool(current[settings.setup_key(view_mode.get())] and versions)
     # history: 설정 정보 탭의 '업데이트 기록' (새 버전부터 최근 5개만, 더 옛 기록은 화면의 깃허브 링크로)
     return jsonify({"version": VERSION, "show": show, "versions": versions, "notes": notes, "history": available[:5]})
 
@@ -653,7 +681,10 @@ def api_whats_new_seen():
 @app.route("/api/settings", methods=["GET"])
 def api_settings_get():
     current = settings.load()
-    return jsonify({**current, "lang": i18n.current_lang(), "langs": list(i18n.LANGS.items()),  # 목록으로 (순서 유지)
+    mode = view_mode.get()
+    # setup_done: 지금 보여 주는 게임 모드의 처음 설정을 끝냈는지 (PvE 는 그대로, PvP·시즌은 따로)
+    return jsonify({**current, "setup_done": current[settings.setup_key(mode)], "view_mode": mode,
+                    "lang": i18n.current_lang(), "langs": list(i18n.LANGS.items()),  # 목록으로 (순서 유지)
                     "check": settings.check_game_dir(current["game_dir"])})
 
 
@@ -686,11 +717,15 @@ def api_settings_set():
     if "setup_done" in body:  # 처음 설정 화면을 끝냄(true) / 다시 하기(false)
         if not isinstance(body["setup_done"], bool):
             return jsonify({"error": i18n.t("server.badRequest")}), 400
-        changes = {"setup_done": body["setup_done"]}
+        if _mode_mismatch(body):  # 설정을 여는 동안 게임 모드가 바뀜 → 다른 모드 칸에 저장하지 않음 (Codex 120)
+            return jsonify({"error": i18n.t("server.modeChanged")}), 409
+        mode = view_mode.get()
+        changes = {settings.setup_key(mode): body["setup_done"]}  # 지금 모드의 처음 설정만
         if body["setup_done"]:
             changes["last_seen_version"] = VERSION
         saved = settings.save(changes)
-        return jsonify({**saved, "check": settings.check_game_dir(saved["game_dir"])})
+        return jsonify({**saved, "setup_done": saved[settings.setup_key(mode)], "view_mode": mode,
+                        "check": settings.check_game_dir(saved["game_dir"])})
     if body.get("find"):
         found = settings.find_game_dir()
         if not found:

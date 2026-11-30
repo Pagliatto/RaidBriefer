@@ -202,21 +202,28 @@ class DataError(Exception):
 
 # ---------- 저장 파일 다루기 ----------
 
-def _dev(dev: str) -> str:
+def _dev(dev: str | None) -> str:
+    """dev 를 안 넘기면(None) 지금 요청이 보여 주는 게임 모드의 데이터 (view_mode.py, 요청 밖은 PvE)"""
+    if dev is None:
+        from app import view_mode
+        dev = DEV_MODES[view_mode.get()]
     if dev not in DEV_SETS:
         raise ValueError(f"unknown data set: {dev!r}")  # i18n-ok 개발용 오류
     return dev
 
 
-def _cache_path(name: str, dev: str = GAME_MODE) -> Path:
+def _cache_path(name: str, dev: str | None = None) -> Path:
+    dev = _dev(dev)
     return CACHE_DIR / f"{_dev(dev)}_{name}.json"
 
 
-def _meta_file(dev: str = GAME_MODE) -> Path:
+def _meta_file(dev: str | None = None) -> Path:
+    dev = _dev(dev)
     return META_FILE if _dev(dev) == "pve" else CACHE_DIR / f"_meta_{dev}.json"
 
 
-def _update_lock(dev: str = GAME_MODE) -> threading.Lock:
+def _update_lock(dev: str | None = None) -> threading.Lock:
+    dev = _dev(dev)
     return _update_all_lock if _dev(dev) == "pve" else _regular_update_lock
 
 
@@ -444,8 +451,9 @@ def spt_quest_name(quest_id: str, lang: str) -> str | None:
     return None
 
 
-def _read_meta(dev: str = GAME_MODE) -> dict:
+def _read_meta(dev: str | None = None) -> dict:
     """{"files": {이름: {"etag": ...}}, "checked_at": 시각, "retry_wait": 초, "next_try": 시각}"""
+    dev = _dev(dev)
     try:
         meta = json.loads(_meta_file(dev).read_text(encoding="utf-8"))
     except (ValueError, OSError):
@@ -472,11 +480,13 @@ def _read_meta(dev: str = GAME_MODE) -> dict:
     return meta
 
 
-def _all_saved(dev: str = GAME_MODE) -> bool:
+def _all_saved(dev: str | None = None) -> bool:
+    dev = _dev(dev)
     return all(_usable(name, dev) for name in DATA_FILES)
 
 
-def _usable(name: str, dev: str = GAME_MODE) -> bool:
+def _usable(name: str, dev: str | None = None) -> bool:
+    dev = _dev(dev)
     try:
         _read_saved(name, dev)
         return True
@@ -513,9 +523,10 @@ def _entry_count(name: str, data) -> int:
     return len(entries) if isinstance(entries, dict) else 0
 
 
-def _check_not_partial(name: str, data, dev: str = GAME_MODE) -> None:
+def _check_not_partial(name: str, data, dev: str | None = None) -> None:
     """저장본이 있으면 새 항목 수가 절반 미만일 때 거절한다 (정확히 절반은 받음, 기간 제한 없음).
     저장본이 없으면(첫 실행) 검사하지 않는다 (빈 데이터는 _validate_data 가 이미 거절)."""
+    dev = _dev(dev)
     try:
         saved = _read_saved(name, dev)
     except DataError:
@@ -533,8 +544,9 @@ def _time_text(when: float) -> str:
 
 # ---------- 확인하고 받아오기 ----------
 
-def _fetch_if_changed(name: str, etag: str | None, dev: str = GAME_MODE):
+def _fetch_if_changed(name: str, etag: str | None, dev: str | None = None):
     """바뀌었으면 (새 데이터, 새 ETag), 안 바뀌었으면 (None, 기존 ETag)."""
+    dev = _dev(dev)
     headers = {"If-None-Match": etag} if etag else {}
     url = f"{BASE_URL}/{_dev(dev)}/{name}"
     started = time.perf_counter()
@@ -573,12 +585,14 @@ def data_revision() -> int:
     return _data_revision
 
 
-def update_failed(dev: str = GAME_MODE) -> bool:
+def update_failed(dev: str | None = None) -> bool:
     """마지막 데이터 받기가 실패했는지 (알림 DATA-01). 성공하면 다시 False"""
+    dev = _dev(dev)
     return _last_errors[_dev(dev)] is not None
 
 
-def data_message(dev: str = GAME_MODE) -> str:
+def data_message(dev: str | None = None) -> str:
+    dev = _dev(dev)
     meta = _read_meta(dev)
     if _last_errors[dev]:
         return i18n.t("data.checkFailed", error=_last_errors[dev], time=_time_text(meta["checked_at"]))
@@ -588,11 +602,12 @@ def data_message(dev: str = GAME_MODE) -> str:
     return i18n.t("data.usingSaved", time=_time_text(meta["checked_at"]))
 
 
-def update_all(force: bool = False, dev: str = GAME_MODE) -> str:
+def update_all(force: bool = False, dev: str | None = None) -> str:
     """저장본을 먼저 사용하고 갱신은 하나의 작업자에게 맡긴다.
 
     없는 파일의 대기는 load()에서만 한다. force=True는 명시적 동기 갱신이다.
     """
+    dev = _dev(dev)
     lock = _update_lock(dev)
     if not lock.acquire(blocking=False):
         if force:
@@ -639,7 +654,8 @@ def update_all(force: bool = False, dev: str = GAME_MODE) -> str:
             lock.release()
 
 
-def _refresh_worker(dev: str = GAME_MODE) -> None:
+def _refresh_worker(dev: str | None = None) -> None:
+    dev = _dev(dev)
     try:
         _update_all(False, dev)
     except Exception:
@@ -649,7 +665,8 @@ def _refresh_worker(dev: str = GAME_MODE) -> None:
         _update_lock(dev).release()
 
 
-def _update_all(force: bool, dev: str = GAME_MODE) -> str:
+def _update_all(force: bool, dev: str | None = None) -> str:
+    dev = _dev(dev)
     global _data_revision
     meta = _read_meta(dev)
     started = time.perf_counter()
@@ -711,9 +728,10 @@ def _update_all(force: bool, dev: str = GAME_MODE) -> str:
 _loaded: dict = {}  # (데이터, 파일 이름) → (수정 시각, 내용). 같은 파일을 여러 번 읽지 않게
 
 
-def load(name: str, dev: str = GAME_MODE):
+def load(name: str, dev: str | None = None):
     """유효한 파일은 갱신 잠금을 잡지 않고 읽는다. 없는 파일만 기다린다.
     dev: "pve"(기본) 또는 "regular"(PvP·시즌). PvP 데이터는 처음 부를 때 받는다"""
+    dev = _dev(dev)
     try:
         return _read_saved(name, dev)
     except DataError:
@@ -729,7 +747,8 @@ def load(name: str, dev: str = GAME_MODE):
             raise
 
 
-def _read_saved(name: str, dev: str = GAME_MODE):
+def _read_saved(name: str, dev: str | None = None):
+    dev = _dev(dev)
     path = _cache_path(name, dev)
     key = (dev, name)
     for attempt in range(3):
@@ -763,7 +782,8 @@ class Translator:
     그 언어 번역이 없으면 영어, 영어도 없으면 키를 그대로 돌려준다.
     """
 
-    def __init__(self, kind: str, lang: str | None = None, dev: str = GAME_MODE):
+    def __init__(self, kind: str, lang: str | None = None, dev: str | None = None):
+        dev = _dev(dev)
         self.lang = lang or i18n.current_lang()
         self.main = load(f"{kind}_{self.lang}", dev)
         self.en = load(f"{kind}_en", dev)
@@ -772,8 +792,9 @@ class Translator:
         return self.main.get(key) or self.en.get(key) or key
 
 
-def get_tasks(dev: str = GAME_MODE) -> tuple[dict, Translator]:
+def get_tasks(dev: str | None = None) -> tuple[dict, Translator]:
     """퀘스트 사전(id → 정보)과 번역기를 돌려준다."""
+    dev = _dev(dev)
     return load("tasks", dev)["tasks"], Translator("tasks", dev=dev)
 
 

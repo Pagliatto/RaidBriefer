@@ -291,6 +291,8 @@
     <!-- 2단계: 진행 중인 퀘스트 확인 + 빠진 것 추가 -->
     <div class="setup-card" data-page="2" hidden>
       <h2>{{ t('setup.step2') }}</h2>
+      <!-- PvP·시즌을 처음 볼 때만: 이 모드는 처음이라 한 번 확인 (setup.js openSetup) -->
+      <p class="settings-help" id="setup-mode-note" hidden></p>
       <!-- 목록 대신 개수로 물어봄: 맞으면 끝, 틀리면 빠진 것만 추가 -->
       <div class="setup-ask">
         <p class="setup-ask-count" id="setup-ask-count">{{ t('common.loading') }}</p>

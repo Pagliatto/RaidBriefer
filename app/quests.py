@@ -594,7 +594,7 @@ def build() -> dict:
     overrides = _load_overrides()
 
     groups = {"진행 중": [], "완료": [], "실패": []}
-    prestige = quest_log.last_prestige()
+    prestige = quest_log.mode_reset()  # 지금 화면 게임 모드의 마지막 초기화 (PvE 는 프레스티지)
     events = quest_log.read_quest_events(since=prestige or datetime.min)
     saved = progress.get_many(("added", "gap_ok"), prestige=prestige)
     status = quest_log.status_from_events(events)

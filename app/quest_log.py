@@ -767,7 +767,11 @@ REPEATABLE_TEMPLATES = {
 }
 
 def load_manual_quests() -> dict:
-    """공통 보완 파일의 퀘스트 항목 (메타데이터 제외)."""
+    """공통 보완 파일의 퀘스트 항목 (메타데이터 제외).
+    퀘스트 보정은 PvE 데이터로 확인한 것이라 PvE 화면에만 쓴다 (2026-11-30 사용자, game-modes.md 12번)"""
+    from app import view_mode
+    if view_mode.get() != "pve":
+        return {}
     return corrections.section("quests")
 
 
@@ -919,13 +923,24 @@ def log_rev() -> str:
         return _revision_snapshot  # 파일 잠금은 기록 삭제/새 revision으로 취급하지 않는다.
 
 
-def read_quest_events(since: datetime | None = None, mode: str = "pve") -> list[dict]:
+def mode_reset(mode: str | None = None) -> datetime | None:
+    """그 게임 모드의 마지막 초기화 (PvE 는 last_prestige 와 같음). mode 를 안 넘기면 지금 화면의 모드"""
+    if mode is None:
+        from app import view_mode
+        mode = view_mode.get()
+    return last_prestige() if mode == "pve" else reset_status(mode)[0]
+
+
+def read_quest_events(since: datetime | None = None, mode: str | None = None) -> list[dict]:
     """봉인 집계와 활성 폴더를 기존 순서로 합치고 필터 뒤에 중복 제거한다.
-    mode: 그 게임 모드의 퀘스트 기록만 (기본 PvE). since 가 없으면 그 모드의 마지막 초기화부터"""
+    mode: 그 게임 모드의 퀘스트 기록만 (안 넘기면 지금 화면의 모드). since 가 없으면 그 모드의 마지막 초기화부터"""
+    if mode is None:
+        from app import view_mode
+        mode = view_mode.get()
     if mode not in GAME_MODES:
         raise ValueError(f"unknown game mode: {mode!r}")  # i18n-ok 개발용 오류
     if since is None:
-        since = (last_prestige() if mode == "pve" else reset_status(mode)[0]) or datetime.min
+        since = mode_reset(mode) or datetime.min
     with _log_cache_lock:
         state = _refresh_index()
         active = [((state.folders[folder], position), message_id, event)
@@ -939,7 +954,7 @@ def read_quest_events(since: datetime | None = None, mode: str = "pve") -> list[
         return sorted(events.values(), key=lambda event: event["time"])
 
 
-def current_quest_status(since: datetime | None = None, mode: str = "pve") -> dict[str, dict]:
+def current_quest_status(since: datetime | None = None, mode: str | None = None) -> dict[str, dict]:
     """퀘스트 id → {상태, 마지막 기록 시각}. 마지막 기록이 이긴다."""
     return status_from_events(read_quest_events(since, mode))
 

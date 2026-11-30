@@ -353,6 +353,7 @@
     "Technical": "Technical"
   },
   "setup": {
+    "modeNote": "This is your first time in {mode}. Please check your progress in this mode once.",
     "finding": "Looking for the game folder…",
     "found": "Found it. {message}",
     "notFound": "Couldn't find it automatically.",
@@ -522,6 +523,7 @@
   "server": {
     "savedDataFailed": "Could not read existing progress or settings. Saving was stopped and the original was preserved. Restore the file and try again.",
     "savedWriteFailed": "Couldn't save your records. This may be caused by folder permissions or a read-only file.",
+    "modeChanged": "The game mode changed while setup was open. The screen will reload.",
     "badRequest": "Invalid request.",
     "questsFailed": "Couldn't load quests ({code})",
     "catalogFailed": "Couldn't load the quest list ({code})",

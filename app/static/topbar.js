@@ -221,6 +221,12 @@ function pollState() {
           next.since !== topbar.state.since || !!next.cancelled !== !!topbar.state.cancelled ||
           !!next.transit !== !!topbar.state.transit;
         const questLog = next.quest_rev !== topbar.state.quest_rev; // 퀘스트 알림 로그가 늘어남
+        // 게임 모드가 바뀌면(PvE·PvP·시즌 = 다른 캐릭터) 퀘스트·지도·은신처·체크를 모두 그 모드로 다시 불러옴.
+        // 모드는 로비의 모드 고르기에서만 바뀌어 레이드 중에 새로고침되는 일은 없음
+        if (topbar.state.view_mode && next.view_mode && next.view_mode !== topbar.state.view_mode) {
+          location.reload();
+          return false;
+        }
         if (next.status !== "lobby" || next.cancelled) {
           topbar.endedUntil = 0;
         } else if (topbar.state.status === "raid") {
