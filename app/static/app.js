@@ -753,7 +753,10 @@ function render() {
   }
 
   let footer = data.data_message + " · " +
-    (data.prestige_since ? t("quest.footerPrestige", { date: data.prestige_since }) : t("quest.footerAllLogs"));
+    (data.prestige_since
+      // PvE 는 프레스티지, PvP·시즌은 새 캐릭터(초기화) 이후 (game-modes.md 11번)
+      ? t(document.documentElement.dataset.mode === "pve" ? "quest.footerPrestige" : "quest.footerReset", { date: data.prestige_since })
+      : t("quest.footerAllLogs"));
   document.getElementById("footer").textContent = footer;
   updateQuestChangeDots();
   observeQuestChanges();

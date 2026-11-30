@@ -150,6 +150,7 @@
     "searchClear": "Clear search",
     "searchEmpty": "No quests found.",
     "footerPrestige": "Records since prestige on {date}",
+    "footerReset": "Records since the character was created on {date}",
     "footerAllLogs": "Based on all remaining logs",
     "loadFailed": "Couldn't load the data. {error}",
     "retryLater": "Retrying shortly.",
