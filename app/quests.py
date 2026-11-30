@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from app import corrections, i18n, paths, progress, quest_log, tarkov_api
+from app import corrections, i18n, paths, progress, quest_log, report_log, tarkov_api, view_mode
 
 NO_MAP = "@none"        # 계산 중에만 쓰고, 화면에는 아래 둘 중 하나로 바꿔서 보냄
 ALL_MAPS = "@any"      # 맵은 상관없지만 레이드에 들어가야 하는 퀘스트
@@ -637,6 +637,9 @@ def build() -> dict:
             source = "spt"
         else:
             source = "unknown"
+        if source in ("spt", "unknown"):
+            # dev·우리 보정에 없는 퀘스트 → report.txt 에 번호를 남겨 신고에 같이 오게 (report_log.note_unknown_quest)
+            report_log.note_unknown_quest(quest_id, view_mode.get())
         entry = {
             "id": quest_id,
             "name": quest_log.quest_name(quest_id, tasks, tr, manual),

@@ -503,6 +503,7 @@
     "home_not_auto": "화면: 홈으로 안 감 (자동으로 연 지도가 아님)",
     "home_transit": "화면: 홈으로 안 감 (트랜짓, 다음 맵 기다림)",
     "mode": "게임 모드: {mode}",
+    "quest_unknown": "데이터에 없는 퀘스트: {quest} ({mode})",
     "mode_pve": "PvE",
     "mode_pvp": "PvP",
     "mode_season": "시즌"
