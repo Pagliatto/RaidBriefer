@@ -44,6 +44,8 @@ jobs:
           if [ "$code" = "0" ]; then
             git fetch --depth=1 origin "$SNAPSHOT_BRANCH"
             git show FETCH_HEAD:snapshot.json > "$RUNNER_TEMP/snap/snapshot.json" || rm -f "$RUNNER_TEMP/snap/snapshot.json"
+            # PvP 데이터(regular) 요약본: 처음에는 없음 → 그날은 기준만 만들고 알림 없음
+            git show FETCH_HEAD:snapshot-regular.json > "$RUNNER_TEMP/snap/snapshot-regular.json" || rm -f "$RUNNER_TEMP/snap/snapshot-regular.json"
             echo "exists=true" >> "$GITHUB_OUTPUT"
           elif [ "$code" = "2" ]; then
             echo "No snapshot branch yet: this run only creates the baseline."
@@ -69,11 +71,25 @@ jobs:
           fi
           flags=""
           if [ "$PREVIEW" = "true" ]; then flags="--dry-run"; fi
-          python3 .github/scripts/dev_data_watch.py --snapshot "$RUNNER_TEMP/snap/snapshot.json" $flags | tee "$RUNNER_TEMP/watch.log"
-          tail -n 1 "$RUNNER_TEMP/watch.log" >> "$GITHUB_OUTPUT"
+          # PvE 와 PvP(regular) 데이터를 따로 비교 (요약본·카드도 따로). 한쪽이 실패해도 다른 쪽 결과는 저장하고, 끝에 실패로 표시
+          changed=false
+          status=0
+          for mode in pve regular; do
+            snap="$RUNNER_TEMP/snap/snapshot.json"
+            if [ "$mode" = "regular" ]; then snap="$RUNNER_TEMP/snap/snapshot-regular.json"; fi
+            if python3 .github/scripts/dev_data_watch.py --mode "$mode" --snapshot "$snap" $flags | tee "$RUNNER_TEMP/watch-$mode.log"; then
+              if [ "$(tail -n 1 "$RUNNER_TEMP/watch-$mode.log")" = "changed=true" ]; then changed=true; fi
+            else
+              echo "$mode comparison failed"
+              status=1
+            fi
+          done
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          exit $status
 
       - name: Save the new snapshot
-        if: steps.watch.outputs.changed == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.preview)
+        # 한쪽 비교가 실패해도(always) 다른 쪽이 바뀌었으면 저장
+        if: always() && steps.watch.outputs.changed == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.preview)
         run: |
           dir="$RUNNER_TEMP/branch"
           if [ "${{ steps.last.outputs.exists }}" = "true" ]; then
@@ -84,7 +100,9 @@ jobs:
             printf '%s\n' "Daily summary of tarkov.dev PvE data (quests, extracts, transits, BTR stops)." \
               "Written by the Dev data watch workflow on main. Do not edit by hand." > "$dir/README.md"
           fi
-          cp "$RUNNER_TEMP/snap/snapshot.json" "$dir/snapshot.json"
+          # 한쪽이 실패해 그 요약본이 없어도 다른 쪽은 저장 (Codex 122)
+          if [ -f "$RUNNER_TEMP/snap/snapshot.json" ]; then cp "$RUNNER_TEMP/snap/snapshot.json" "$dir/snapshot.json"; fi
+          if [ -f "$RUNNER_TEMP/snap/snapshot-regular.json" ]; then cp "$RUNNER_TEMP/snap/snapshot-regular.json" "$dir/snapshot-regular.json"; fi
           cd "$dir"
           git add -A
           if git diff --cached --quiet; then echo "Nothing to save."; exit 0; fi
