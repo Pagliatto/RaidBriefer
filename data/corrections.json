@@ -1067,6 +1067,195 @@
       "from": "wiki",
       "checked": "2026-11-20"
     },
+    "68d3eabc22a258476b064851": {
+      "name": "New Beginning",
+      "modes": [
+        "pvp",
+        "season"
+      ],
+      "name_en": "New Beginning",
+      "trader": "래그맨",
+      "maps": [
+        "customs",
+        "interchange",
+        "streets-of-tarkov",
+        "the-lab"
+      ],
+      "objectives": [
+        {
+          "text": "PMC 45명 사살하기",
+          "original": "Eliminate 45 PMC operatives"
+        },
+        {
+          "text": "로그(Rogue) 100명 사살하기",
+          "original": "Eliminate 100 Rogues"
+        },
+        {
+          "text": "아무 보스 사살하기",
+          "original": "Eliminate any boss"
+        },
+        {
+          "text": "연구소(The Lab)에서 살아서 탈출하기",
+          "original": "Survive and extract from The Lab"
+        },
+        {
+          "text": "타르코프 시내(Streets of Tarkov)에서 인터체인지(Interchange)로 가는 지역 이동(트랜짓) 이용하기",
+          "original": "Use the transit from Streets of Tarkov to Interchange"
+        },
+        {
+          "text": "인터체인지(Interchange)에서 세관(Customs)로 가는 지역 이동(트랜짓) 이용하기",
+          "original": "Use the transit from Interchange to Customs"
+        },
+        {
+          "text": "세관(Customs)에서 살아서 탈출하기",
+          "original": "Survive and extract from Customs"
+        },
+        {
+          "text": "레이드에서 발견한 [BEAR 대원 피규어] 건네주기",
+          "original": "Hand over the found in raid item: BEAR operative figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [무트케비치 정치인 피규어 (Politician Mutkevich figurine)] 건네주기",
+          "original": "Hand over the found in raid item: Politician Mutkevich figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Killa figurine] 건네주기",
+          "original": "Hand over the found in raid item: Killa figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Reshala figurine] 건네주기",
+          "original": "Hand over the found in raid item: Reshala figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Ryzhy 피규어] 건네주기",
+          "original": "Hand over the found in raid item: Ryzhy figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Scav 스캐브 피규어] 건네주기",
+          "original": "Hand over the found in raid item: Scav figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Tagilla figurine] 건네주기",
+          "original": "Hand over the found in raid item: Tagilla figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [USEC 대원 피규어] 건네주기",
+          "original": "Hand over the found in raid item: USEC operative figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Cultist figurine] 건네주기",
+          "original": "Hand over the found in raid item: Cultist figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Den figurine] 건네주기",
+          "original": "Hand over the found in raid item: Den figurine"
+        }
+      ],
+      "objective_en": "Kill 45 PMC operatives, 100 Rogues and any boss, survive an extract from The Lab, transit Streets of Tarkov → Interchange → Customs and extract from Customs, and deliver 10 figurines found in raid.",
+      "link": "https://escapefromtarkov.fandom.com/wiki/New_Beginning_(Prestige_5)",
+      "level": 47,
+      "from": "wiki",
+      "checked": "2026-11-30"
+    },
+    "68d3eb2b2712147eab000f21": {
+      "name": "New Beginning",
+      "modes": [
+        "pvp",
+        "season"
+      ],
+      "name_en": "New Beginning",
+      "trader": "래그맨",
+      "maps": [
+        "customs",
+        "interchange",
+        "reserve",
+        "streets-of-tarkov",
+        "the-lab"
+      ],
+      "objectives": [
+        {
+          "text": "PMC 50명 사살하기",
+          "original": "Eliminate 50 PMC operatives"
+        },
+        {
+          "text": "로그(Rogue) 100명 사살하기",
+          "original": "Eliminate 100 Rogues"
+        },
+        {
+          "text": "아무 보스를 찾아 헤드샷으로 사살하기",
+          "original": "Locate and neutralize any Boss with a headshot"
+        },
+        {
+          "text": "두건 쓴 자들(컬티스트) 5명 사살하기",
+          "original": "Eliminate 5 hooded men"
+        },
+        {
+          "text": "연구소(The Lab)에서 살아서 탈출하기",
+          "original": "Survive and extract from The Lab"
+        },
+        {
+          "text": "타르코프 시내(Streets of Tarkov)에서 인터체인지(Interchange)로 가는 지역 이동(트랜짓) 이용하기",
+          "original": "Use the transit from Streets of Tarkov to Interchange"
+        },
+        {
+          "text": "인터체인지(Interchange)에서 세관(Customs)로 가는 지역 이동(트랜짓) 이용하기",
+          "original": "Use the transit from Interchange to Customs"
+        },
+        {
+          "text": "세관(Customs)에서 리저브(Reserve)로 가는 지역 이동(트랜짓) 이용하기",
+          "original": "Use the transit from Customs to Reserve"
+        },
+        {
+          "text": "리저브(Reserve)에서 살아서 탈출하기",
+          "original": "Survive and extract from Reserve"
+        },
+        {
+          "text": "레이드에서 발견한 [BEAR 대원 피규어] 건네주기",
+          "original": "Hand over the found in raid item: BEAR operative figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [무트케비치 정치인 피규어 (Politician Mutkevich figurine)] 건네주기",
+          "original": "Hand over the found in raid item: Politician Mutkevich figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Killa figurine] 건네주기",
+          "original": "Hand over the found in raid item: Killa figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Reshala figurine] 건네주기",
+          "original": "Hand over the found in raid item: Reshala figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Ryzhy 피규어] 건네주기",
+          "original": "Hand over the found in raid item: Ryzhy figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Scav 스캐브 피규어] 건네주기",
+          "original": "Hand over the found in raid item: Scav figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Tagilla figurine] 건네주기",
+          "original": "Hand over the found in raid item: Tagilla figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [USEC 대원 피규어] 건네주기",
+          "original": "Hand over the found in raid item: USEC operative figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Cultist figurine] 건네주기",
+          "original": "Hand over the found in raid item: Cultist figurine"
+        },
+        {
+          "text": "레이드에서 발견한 [Den figurine] 건네주기",
+          "original": "Hand over the found in raid item: Den figurine"
+        }
+      ],
+      "objective_en": "Kill 50 PMC operatives, 100 Rogues and 5 hooded men, headshot any boss, survive an extract from The Lab, transit Streets of Tarkov → Interchange → Customs → Reserve and extract from Reserve, and deliver 10 figurines found in raid.",
+      "link": "https://escapefromtarkov.fandom.com/wiki/New_Beginning_(Prestige_6)",
+      "level": 47,
+      "from": "wiki",
+      "checked": "2026-11-30"
+    },
     "639136e84ed9512be67647db": {
       "prep_add": [
         {
