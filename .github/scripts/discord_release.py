@@ -8,7 +8,7 @@
   WEBHOOK_TEST     시험용 관리자 채널 웹훅 (손으로 실행할 때만 씀)
   GITHUB_EVENT_NAME  깃허브가 자동으로 넣음 (release / workflow_dispatch)
   TAG              릴리스 태그 (예: v1.3.0)
-  REPO             저장소 이름 (예: Pagliatto/RaidBriefer)
+  REPO             저장소 이름 (예: QuinniLab/RaidBriefer)
   RELEASE_URL      릴리스 페이지 주소 (없으면 태그로 만듦)
   RELEASE_BODY     release_notes.json 에 그 버전이 없을 때만 쓰는 릴리스 설명
   PUBLISHED_AT     릴리스 시각 (ISO 8601, 카드 아래 시각)
@@ -65,7 +65,7 @@ def bullets(lines):
 
 
 def build_payload(env):
-    repo = env.get("REPO") or "Pagliatto/RaidBriefer"
+    repo = env.get("REPO") or "QuinniLab/RaidBriefer"
     tag = (env.get("TAG") or "").strip()
     if len(tag) > TAG_MAX or not TAG_RE.match(tag):
         raise SystemExit(f"TAG 모양이 이상함 (예: v1.3.0): {tag[:TAG_MAX]!r}")
@@ -103,7 +103,7 @@ def build_payload(env):
         "description": description,
         "color": COLOR,
         "thumbnail": {"url": logo_url(repo, tag)},
-        "footer": {"text": "Pagliatto Lab · RaidBriefer"},
+        "footer": {"text": "Quinni Lab · RaidBriefer"},
     }
     published = (env.get("PUBLISHED_AT") or "").strip()
     if published:

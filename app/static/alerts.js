@@ -7,7 +7,7 @@
 // 빨강 = 기능이 멈춤 / 노랑 = 저장본·옛 정보로 계속 동작
 // 신고 주소 (공개 링크, 비밀 아님. docs/notes/discord.md)
 const REPORT_DISCORD = "https://discord.gg/8MYr8QABYU";
-const REPORT_GITHUB = "https://github.com/Pagliatto/RaidBriefer/issues/new";
+const REPORT_GITHUB = "https://github.com/QuinniLab/RaidBriefer/issues/new";
 // 깃허브 버그 양식 '게임 모드' 선택지 이름 (bug_report.yml game_mode 와 글자까지 같아야 미리 골라짐)
 const GITHUB_MODES = { pve: "PvE", pvp: "PvP", season: "Seasonal (시즌)" }; // i18n-ok 양식 선택지 이름
 const ALERT_LEVEL = { "LOG-01": "bad", "LOG-02": "bad", "LOG-03": "bad", "SAVE-01": "bad", "SAVE-02": "bad", "DATA-01": "warn", "UPD-01": "warn" };

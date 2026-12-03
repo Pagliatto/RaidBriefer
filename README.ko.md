@@ -12,9 +12,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pagliatto/RaidBriefer/releases/latest"><b>⬇ 최신 버전 다운로드 (Windows)</b></a>
+  <a href="https://github.com/QuinniLab/RaidBriefer/releases/latest"><b>⬇ 최신 버전 다운로드 (Windows)</b></a>
   &nbsp;·&nbsp; <a href="#설치">설치 방법</a>
-  &nbsp;·&nbsp; <a href="https://github.com/Pagliatto/RaidBriefer/releases">모든 버전</a>
+  &nbsp;·&nbsp; <a href="https://github.com/QuinniLab/RaidBriefer/releases">모든 버전</a>
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 디스코드</a>
 </p>
 
@@ -84,7 +84,7 @@ RaidBriefer는 아래 것들만 사용해요.
 
 ## 설치
 
-1. **[최신 배포판](https://github.com/Pagliatto/RaidBriefer/releases/latest)** 에서 **`RaidBriefer-vX.Y.Z-windows.zip`** 을 받으세요.
+1. **[최신 배포판](https://github.com/QuinniLab/RaidBriefer/releases/latest)** 에서 **`RaidBriefer-vX.Y.Z-windows.zip`** 을 받으세요.
 2. 원하는 곳에 **압축을 푸세요.** zip 안에서 바로 실행하면 기록이 저장되지 않아요.
 3. 폴더 안의 **`RaidBriefer.exe`** 를 실행하세요.
 
