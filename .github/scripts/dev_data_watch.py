@@ -119,12 +119,12 @@ def load_all(from_dir):
     for name in EXTRA_FILES:
         try:
             data[name] = fetch(name)
-        except (OSError, ValueError, KeyError) as error:
+        except (OSError, http.client.HTTPException, ValueError, KeyError) as error:
             print(f"{name} 를 받지 못함 → 오늘은 그 칸을 비교하지 않음 ({type(error).__name__})")
             data[name] = None
     try:
         data["views"] = _get(VIEWS_URL)
-    except (OSError, ValueError) as error:
+    except (OSError, http.client.HTTPException, ValueError) as error:
         print(f"지도 설정(maps.json)을 받지 못함 → 오늘은 비교하지 않음 ({type(error).__name__})")
         data["views"] = None
     return data
