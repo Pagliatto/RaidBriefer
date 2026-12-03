@@ -298,10 +298,11 @@ function renderUpdateHistory(history) {
   const box = document.getElementById("update-history");
   if (!box) return;
   box.replaceChildren();
-  history.forEach((entry, index) => {
+  history.forEach((entry) => {
     if (!entry || !Array.isArray(entry.lines) || !entry.lines.length) return;
     const item = el("details", "update-history-item");
-    item.open = index === 0;
+    // 지금 버전만 펼침. 지금 버전 기록이 없으면(줄이 빠짐 등) 옛 버전을 펼치지 않고 모두 접음 (ModBench 검수 35)
+    item.open = entry.version === whatsNewUI.info?.version;
     const summary = el("summary");
     const name = el("span", "update-history-version", "v" + entry.version);
     if (entry.version === whatsNewUI.info?.version) name.append(el("span", "update-history-current", t("settings.historyCurrent")));
