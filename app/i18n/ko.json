@@ -698,5 +698,9 @@
     "link": "출처 주소 (위키 등, 직접 확인했으면 비움)",
     "storyProgress": "스토리 장소 {n}/{total}",
     "storyMissing": "아직 장소가 없는 단계:"
+  },
+  "start": {
+    "noWriteTitle": "RaidBriefer 를 시작할 수 없어요",
+    "noWrite": "이 폴더에는 기록(설정·퀘스트 진행)을 저장할 수 없어요:\n{folder}\n\nProgram Files 처럼 쓰기가 막힌 곳이나 압축 파일 안에서 실행하면 이렇게 돼요. RaidBriefer 폴더를 바탕화면이나 문서 폴더로 옮긴 뒤 다시 실행해 주세요."
   }
 }
