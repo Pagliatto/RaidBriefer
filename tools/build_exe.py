@@ -35,7 +35,7 @@ README_TXT = """RaidBriefer — Escape from Tarkov 비공식 도우미 (기본�
 새 버전으로 바꿀 때: 새 폴더의 내용을 덮어쓰되 user_data 폴더는 그대로 두세요.
 업데이트 뒤 프로그램이 안 켜지면: 새로 받아서 이 폴더에 덮어쓰세요. user_data(기록)는 그대로 남아요.
 
-설명·문제 신고: https://github.com/Pagliatto/RaidBriefer
+설명·문제 신고: https://github.com/QuinniLab/RaidBriefer
 비공식 팬 도구이며 Battlestate Games 와 관련이 없습니다.
 
 --- English ---
@@ -46,7 +46,7 @@ Run: double-click RaidBriefer.exe.
 Records: the user_data folder in this folder (move the whole folder to keep them).
 Updates: a notice appears in the program; click "Update now". Keep the user_data folder.
 If it won't start after an update: download it again and overwrite this folder. user_data (your records) stays.
-Info and bug reports: https://github.com/Pagliatto/RaidBriefer
+Info and bug reports: https://github.com/QuinniLab/RaidBriefer
 Made for PvE, with PvP and Seasonal support. Unofficial fan tool, not affiliated with Battlestate Games.
 """
 
@@ -59,11 +59,11 @@ def version_file(version: str) -> Path:
   ffi=FixedFileInfo(filevers={tuple(nums)}, prodvers={tuple(nums)}, mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[
     StringFileInfo([StringTable('040904B0', [
-      StringStruct('CompanyName', 'Pagliatto'),
+      StringStruct('CompanyName', 'QuinniLab'),
       StringStruct('FileDescription', 'RaidBriefer {version} - Escape from Tarkov companion (unofficial, PvE / PvP / Seasonal)'),
       StringStruct('FileVersion', '{version}'),
       StringStruct('InternalName', 'RaidBriefer'),
-      StringStruct('LegalCopyright', 'MIT License - github.com/Pagliatto/RaidBriefer'),
+      StringStruct('LegalCopyright', 'MIT License - github.com/QuinniLab/RaidBriefer'),
       StringStruct('OriginalFilename', 'RaidBriefer.exe'),
       StringStruct('ProductName', 'RaidBriefer'),
       StringStruct('ProductVersion', '{version}')])]),

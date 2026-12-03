@@ -25,8 +25,10 @@ import requests
 from app import paths
 from app.version import VERSION
 
-REPO = "Pagliatto/RaidBriefer"
-API = os.environ.get("RAIDBRIEFER_UPDATE_API", f"https://api.github.com/repos/{REPO}/releases/latest")
+REPO = "QuinniLab/RaidBriefer"  # 사람이 보는 릴리스 페이지 주소 (응답의 html_url 이 오면 그걸 씀)
+# 최신 버전은 저장소 '번호'로 물음: 계정·저장소 이름이 바뀌어도, 남이 옛 이름을 가져가도 이 저장소만 가리킴
+REPO_ID = 1463625730
+API = os.environ.get("RAIDBRIEFER_UPDATE_API", f"https://api.github.com/repositories/{REPO_ID}/releases/latest")
 ASSET_VERSIONED = re.compile(r"^RaidBriefer-v[\d.]+-windows\.zip$")  # 배포 파일 이름 (버전 포함)
 WORK_DIR = paths.HOME_DIR / "_update"  # 받은 파일·예전 파일 백업 (끝나면 지움). 같은 드라이브라 옮기기가 빠름
 HELPER = paths.BUNDLE_DIR / "app" / "update_helper.cmd"

@@ -12,9 +12,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pagliatto/RaidBriefer/releases/latest"><b>⬇ Download the latest version (Windows)</b></a>
+  <a href="https://github.com/QuinniLab/RaidBriefer/releases/latest"><b>⬇ Download the latest version (Windows)</b></a>
   &nbsp;·&nbsp; <a href="#install">How to install</a>
-  &nbsp;·&nbsp; <a href="https://github.com/Pagliatto/RaidBriefer/releases">All releases</a>
+  &nbsp;·&nbsp; <a href="https://github.com/QuinniLab/RaidBriefer/releases">All releases</a>
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 Discord</a>
 </p>
 
@@ -84,7 +84,7 @@ RaidBriefer only uses:
 
 ## Install
 
-1. Open the **[latest release](https://github.com/Pagliatto/RaidBriefer/releases/latest)** and download **`RaidBriefer-vX.Y.Z-windows.zip`**.
+1. Open the **[latest release](https://github.com/QuinniLab/RaidBriefer/releases/latest)** and download **`RaidBriefer-vX.Y.Z-windows.zip`**.
 2. **Extract it** anywhere you like. Don't run it from inside the zip, or your records won't be saved.
 3. Run **`RaidBriefer.exe`** in the folder.
 
