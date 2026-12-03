@@ -30,11 +30,13 @@
 """
 import argparse
 import hashlib
+import http.client
 import json
 import math
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -70,10 +72,32 @@ OVERLAP_TITLE = "⚠ 우리 보정과 겹치는 변경"
 
 # ---------- 받기 ----------
 
-def _get(url):
+# 서버가 잠깐 느리거나 끊길 때 다시 받기 전에 쉬는 시간(초). 길이 = 다시 받는 횟수
+RETRY_WAITS = (30, 90)
+
+
+def _retryable(error):
+    """잠깐 기다리면 나아질 수 있는 실패인지 (시간 초과·연결 끊김·서버 쪽 5xx·429)."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code >= 500 or error.code == 429
+    return isinstance(error, (OSError, http.client.HTTPException))
+
+
+def _get_once(url):
     req = urllib.request.Request(url, headers={"User-Agent": "RaidBriefer-dev-data-watch (github actions)"})
     with urllib.request.urlopen(req, timeout=120) as res:
         return json.loads(res.read().decode("utf-8"))
+
+
+def _get(url, waits=RETRY_WAITS, sleep=time.sleep):
+    for attempt in range(len(waits) + 1):
+        try:
+            return _get_once(url)
+        except Exception as error:  # 다시 받을 실패만 아래에서 고르고, 나머지는 그대로 올림
+            if attempt == len(waits) or not _retryable(error):
+                raise
+            print(f"받기 실패 ({type(error).__name__}) → {waits[attempt]}초 뒤 다시 ({attempt + 1}/{len(waits)}): {url}")
+            sleep(waits[attempt])
 
 
 def fetch(name):
