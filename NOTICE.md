@@ -17,6 +17,7 @@ belong to Battlestate Games Limited.
 | Terminal 공략 (`data/guides/`) | **CC BY-NC-SA 3.0** — 공식 위키 내용을 번역·요약한 2차 저작물 (스토리 데이터와 같은 조건) |
 | 퀘스트·지도 보정 (`data/corrections.json`) | **CC BY-NC-SA 3.0** (위키 기반 내용) — 퀘스트 목표의 번역과 탈출구·BTR 정류장·보스 구역·적 등장 위치·건물별 층 높이. 위치는 공식 위키의 RE3MR / Jindouz 지도에서 읽거나 게임에서 직접 확인한 값 (항목별 출처 기록) |
 | 로고·아이콘 (`docs/logo/`, `app/static/icons/`) | MIT (이 프로젝트에서 만든 것) |
+| 퀴니 캐릭터 그림 (`docs/quinni/`) | **MIT 아님** — 저작권 QuinniLab. AI 도구(Illustrious-XL + 자체 LoRA)로 그린 QuinniLab 의 오리지널 캐릭터. 다른 곳에 쓰려면 허락이 필요합니다 |
 
 **비상업 조건**: 위키 기반 스토리·공략·보정 데이터와 지도 그림이 "비상업(NC)" 조건이라, RaidBriefer 를 유료로 팔거나 광고를 붙여 배포하면 안 됩니다.
 

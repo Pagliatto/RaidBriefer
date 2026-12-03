@@ -3,7 +3,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/logo/RaidBriefer-banner.png" alt="RaidBriefer" width="720">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/RaidBriefer-horizontal.png">
+    <img src="docs/logo/RaidBriefer-horizontal-light.png" alt="RaidBriefer" width="720">
+  </picture>
 </p>
 
 <p align="center">
@@ -12,10 +15,21 @@
 </p>
 
 <p align="center">
+  <img src="docs/quinni/quinni-avatar.png" alt="Quinni" width="40" align="absmiddle">
+  <i>"Hi, I'm Quinni! Load into a raid and your map's already laid out — ta-da! ✨"</i>
+</p>
+
+<p align="center">
   <a href="https://github.com/QuinniLab/RaidBriefer/releases/latest"><b>⬇ Download the latest version (Windows)</b></a>
   &nbsp;·&nbsp; <a href="#install">How to install</a>
   &nbsp;·&nbsp; <a href="https://github.com/QuinniLab/RaidBriefer/releases">All releases</a>
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 Discord</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/QuinniLab/RaidBriefer/releases/latest"><img src="https://img.shields.io/github/v/release/QuinniLab/RaidBriefer?label=version&color=72E4D3" alt="Latest version"></a>
+  <a href="https://github.com/QuinniLab/RaidBriefer/releases"><img src="https://img.shields.io/github/downloads/QuinniLab/RaidBriefer/total?color=72E4D3" alt="Downloads"></a>
+  <a href="https://discord.gg/8MYr8QABYU"><img src="https://img.shields.io/badge/Discord-join-72E4D3?logo=discord&logoColor=white" alt="Discord"></a>
 </p>
 
 > RaidBriefer is an **unofficial** fan-made tool. It is not affiliated with or endorsed by Battlestate Games (BSG).
@@ -28,7 +42,9 @@
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/en/home.png" width="200"> | <img src="docs/screenshots/en/quests.png" width="200"> | <img src="docs/screenshots/en/hideout.png" width="200"> | <img src="docs/screenshots/en/story.png" width="200"> |
 
-## What it does
+## 🗺️ What it does
+
+<img src="docs/quinni/quinni-map.png" alt="Quinni holding a map" width="110" align="right">
 
 - **When you load into a map, it switches to that map automatically**, and goes back to Home after the raid. You barely have to touch it.
 - **Your quest objectives are numbered on the map**, together with extracts, transits, locked doors, key spawns and floors.
@@ -107,3 +123,11 @@ RaidBriefer only uses:
 - Full credits and licenses are in [NOTICE.md](NOTICE.md).
 
 "Escape from Tarkov", in-game names and item images are the property of Battlestate Games Limited.
+
+---
+
+<p align="center">
+  <img src="docs/quinni/quinni-wave.png" alt="Quinni waving" width="120"><br>
+  <i>"Good luck out there — and come back with the loot! 👋"</i><br>
+  <sub>Quinni is QuinniLab's original character, drawn with AI tools. The character art is not covered by the MIT license.</sub>
+</p>
