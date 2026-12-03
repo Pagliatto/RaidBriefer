@@ -3,7 +3,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/logo/RaidBriefer-banner.png" alt="RaidBriefer" width="720">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/RaidBriefer-horizontal.png">
+    <img src="docs/logo/RaidBriefer-horizontal-light.png" alt="RaidBriefer" width="720">
+  </picture>
 </p>
 
 <p align="center">
@@ -12,10 +15,21 @@
 </p>
 
 <p align="center">
+  <img src="docs/quinni/quinni-avatar.png" alt="퀴니" width="40" align="absmiddle">
+  <i>"안녕, 난 퀴니! 레이드에 들어가면 지도는 내가 펼쳐 둘게. 짜잔! ✨"</i>
+</p>
+
+<p align="center">
   <a href="https://github.com/QuinniLab/RaidBriefer/releases/latest"><b>⬇ 최신 버전 다운로드 (Windows)</b></a>
   &nbsp;·&nbsp; <a href="#설치">설치 방법</a>
   &nbsp;·&nbsp; <a href="https://github.com/QuinniLab/RaidBriefer/releases">모든 버전</a>
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 디스코드</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/QuinniLab/RaidBriefer/releases/latest"><img src="https://img.shields.io/github/v/release/QuinniLab/RaidBriefer?label=version&color=72E4D3" alt="최신 버전"></a>
+  <a href="https://github.com/QuinniLab/RaidBriefer/releases"><img src="https://img.shields.io/github/downloads/QuinniLab/RaidBriefer/total?color=72E4D3" alt="다운로드 수"></a>
+  <a href="https://discord.gg/8MYr8QABYU"><img src="https://img.shields.io/badge/Discord-join-72E4D3?logo=discord&logoColor=white" alt="디스코드"></a>
 </p>
 
 > RaidBriefer는 팬이 만든 **비공식** 프로그램입니다. Battlestate Games(BSG)와 관련이 없으며, BSG가 만들거나 승인한 프로그램이 아닙니다.
@@ -28,7 +42,9 @@
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/home.png" width="200"> | <img src="docs/screenshots/quests.png" width="200"> | <img src="docs/screenshots/hideout.png" width="200"> | <img src="docs/screenshots/story.png" width="200"> |
 
-## 무엇을 해 주나요?
+## 🗺️ 무엇을 해 주나요?
+
+<img src="docs/quinni/quinni-map.png" alt="지도를 든 퀴니" width="110" align="right">
 
 - **맵에 들어가면 자동으로 그 맵의 지도로** 바뀌고, 레이드가 끝나면 홈으로 돌아와요. 손을 거의 대지 않아도 돼요.
 - **지도 위에 내 퀘스트 목표가 번호로** 표시돼요. 탈출구·트랜짓·잠긴 문·열쇠 자리·층도 같이 보여요.
@@ -107,3 +123,11 @@ RaidBriefer는 아래 것들만 사용해요.
 - 자세한 출처와 라이선스는 [NOTICE.md](NOTICE.md)에 있어요.
 
 "Escape from Tarkov", 게임 속 이름과 아이템 그림은 Battlestate Games Limited의 자산이에요.
+
+---
+
+<p align="center">
+  <img src="docs/quinni/quinni-wave.png" alt="손을 흔드는 퀴니" width="120"><br>
+  <i>"꼭 살아서 돌아와! 전리품 자랑은 디스코드에서 기다릴게 👋"</i><br>
+  <sub>퀴니는 QuinniLab의 오리지널 캐릭터이고, AI 도구로 그렸어요. 캐릭터 그림은 MIT 라이선스에 포함되지 않아요.</sub>
+</p>
