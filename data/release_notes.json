@@ -383,5 +383,22 @@
     "en": [
       "Fixed quest and hideout notices reappearing every time you switched modes (PvE, PvP, Seasonal). Notices start fresh the first time you open the app after this update"
     ]
+  },
+  "2.0.2": {
+    "date": "2026-12-03",
+    "ko": [
+      "프로그램 주소가 github.com/QuinniLab/RaidBriefer 로 바뀌었어요 (계정 이름 변경). 업데이트·신고 링크도 새 주소로 가요",
+      "작업 표시줄을 뺀 화면이 창보다 작은 PC(배율 150% 노트북 등)에서 창 아래가 잘리지 않게 화면에 맞춰 떠요. 모니터를 뺀 뒤에는 남은 모니터에 떠요",
+      "Program Files 처럼 기록을 저장할 수 없는 폴더에서 켜면 알아보기 어려운 오류 창 대신 폴더를 옮기라는 안내가 떠요",
+      "게임 로그 폴더가 여러 개일 때(옛 로그 폴더를 복사해 둔 경우 등) 지금 게임 폴더를 더 정확히 골라, 끝낸 퀘스트가 늦게 반영되던 것을 고쳤어요",
+      "업데이트 뒤 '바뀐 점' 창이 가장 최근의 큰 업데이트 소식부터 보여 줘요. Collector 최소 레벨을 40 으로 고쳤어요"
+    ],
+    "en": [
+      "The project moved to github.com/QuinniLab/RaidBriefer (account renamed). Update and bug-report links use the new address",
+      "On screens smaller than the window (such as 150% scaling laptops) the window now fits the screen instead of being cut off at the bottom, and after unplugging a monitor it opens on a remaining one",
+      "Starting from a folder where records can't be saved, such as Program Files, now shows a message to move the folder instead of an error dialog",
+      "With several game log folders (for example a copied backup), the current game folder is picked more reliably, so finished quests no longer show up late",
+      "After an update, the What's new window leads with the latest big update. Fixed Collector's minimum level to 40"
+    ]
   }
 }
