@@ -21,7 +21,8 @@ DIST = BUILD / "dist"
 NAME = "RaidBriefer"
 
 # 배포 폴더에 들어가면 안 되는 것 (혹시 몰라 한 번 더 검사)
-FORBIDDEN = ("user_data", "cache", ".env", "progress.json", "progress-pvp.json", "progress-season.json", "settings.json", "window.json")
+FORBIDDEN = ("user_data", "cache", ".env", "progress.json", "progress-pvp.json", "progress-season.json", "settings.json", "window.json",
+             "report.json", "report.txt", "log_index.json", "CLAUDE.md", "AGENTS.md")
 
 README_TXT = """RaidBriefer — Escape from Tarkov 비공식 도우미 (기본은 PvE, PvP·시즌도 지원)
 
@@ -81,7 +82,7 @@ def run(cmd, **kw):
 
 
 def main() -> None:
-    dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True, text=True).stdout
     if dirty.strip():
         print("[!] 커밋 안 한 변경이 있어요. exe 에는 '마지막 커밋' 내용만 들어가요:\n" + dirty)
 

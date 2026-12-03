@@ -698,5 +698,9 @@
     "link": "Source link (wiki etc., leave empty if seen in game)",
     "storyProgress": "Story places {n}/{total}",
     "storyMissing": "Steps without a place yet:"
+  },
+  "start": {
+    "noWriteTitle": "RaidBriefer can't start",
+    "noWrite": "RaidBriefer can't save its records (settings, quest progress) in this folder:\n{folder}\n\nThis happens in protected places such as Program Files, or when running from inside the zip. Move the RaidBriefer folder to your Desktop or Documents and run it again."
   }
 }
