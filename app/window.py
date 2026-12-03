@@ -69,7 +69,7 @@ def _whole(value, low: int, high: int):
 def _monitors() -> list:
     """모니터마다 (작업 영역(작업 표시줄 뺀 곳) 실제 픽셀 (왼, 위, 오른, 아래), 화면 배율). 주 모니터가 맨 앞. 못 재면 []
     잠깐 '실제 픽셀로 재기'(이 스레드만, 끝나면 되돌림). 실제 픽셀은 모니터끼리 겹치지 않음
-    (배율로 나눈 좌표는 배율이 다른 모니터끼리 겹칠 수 있어서 위치 판단에 쓰지 않음, 검수 133)"""
+    (배율로 나눈 좌표는 배율이 다른 모니터끼리 겹치거나 틈이 생겨서 위치 판단에 쓰지 않음, 검수 133)"""
     try:
         import ctypes
         from ctypes import wintypes
@@ -193,7 +193,8 @@ def _fit(rect: tuple, monitors: list) -> tuple:
 
 
 def _fit_on_screen(window) -> None:
-    """창이 뜬 뒤: 화면 밖에 있거나(모니터를 뺀 뒤 옛 위치) 작업 영역보다 크면 그 모니터 안으로 (실제 픽셀로 직접 잼)"""
+    """창이 뜬 뒤: 화면 밖에 있거나(모니터를 뺀 뒤 옛 위치) 작업 영역보다 크면 그 모니터 안으로 (실제 픽셀로 직접 잼)
+    ModBench window.py 와 같은 방식 (MB 검수 30·31)"""
     try:
         import ctypes
         from ctypes import wintypes
@@ -205,10 +206,13 @@ def _fit_on_screen(window) -> None:
         monitors = _monitors()
         if not monitors:
             return
-        with _physical_pixels() as aware:
-            if not aware:
-                return  # 실제 픽셀로 잴 수 없는 옛 Windows 는 그대로
-            for _step in range(2):  # 다른 모니터로 옮길 때는 ① 위치만 옮겨 배율을 맞춘 뒤 ② 그 모니터에서 크기를 맞춤
+        # 실제 픽셀로 잴 수 없는 옛 Windows(10 1607 미만)도 그대로 맞춤: 창·모니터를 같은 좌표(그 Windows 기본)로 재므로
+        # 서로 맞음. 위치는 뜬 뒤에만 고치므로 여기서 그만두면 화면 밖에 남음
+        with _physical_pixels():
+            # 옮긴 뒤 다시 재서 확인 (다른 모니터로 옮길 때는 ① 위치만 옮겨 배율을 맞춘 뒤 ② 그 모니터에서 크기를 맞춤.
+            # 배율 다른 모니터에서는 Windows 가 크기를 바꿔 한 번에 안 맞을 수 있음)
+            tried = None  # 이미 해 본 크기 (같은 크기를 또 시도하며 맴돌지 않게)
+            for _step in range(4):
                 outer = wintypes.RECT()
                 if not user32.GetWindowRect(hwnd, ctypes.byref(outer)):
                     return
@@ -216,19 +220,29 @@ def _fit_on_screen(window) -> None:
                 if ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(seen), ctypes.sizeof(seen)) != 0:
                     seen = outer  # 9 = DWMWA_EXTENDED_FRAME_BOUNDS
                 now = (seen.left, seen.top, seen.right, seen.bottom)
-                fitted, moved = _fit(now, monitors)
+                pad = (seen.left - outer.left, seen.top - outer.top, outer.right - seen.right, outer.bottom - seen.bottom)
+                # 안 보이는 바깥 여백까지 그 모니터 안에 들게 (여백이 옆 모니터에 걸치면 Windows 가 옆 모니터 배율로 크기를 바꿈)
+                inset = [((a[0] + pad[0], a[1] + pad[1], a[2] - pad[2], a[3] - pad[3]), sc) for a, sc in monitors]
+                fitted, moved = _fit(now, inset)
                 if fitted == now:
                     return
-                pad = (seen.left - outer.left, seen.top - outer.top, outer.right - seen.right, outer.bottom - seen.bottom)
                 x, y = fitted[0] - pad[0], fitted[1] - pad[1]
-                if moved:  # 크기는 그대로 두고 옮김 → Windows 가 새 모니터 배율로 창 크기를 바꿈
-                    area = monitors[0][0]
-                    user32.SetWindowPos(hwnd, None, area[0], area[1], 0, 0, 0x0001 | 0x0004 | 0x0010)  # NOSIZE
+                if moved:  # 어느 모니터에도 없음 → 크기는 그대로 주 모니터 왼쪽 위로 옮긴 뒤 다음 바퀴에서 크기를 맞춤
+                    area = inset[0][0]
+                    user32.SetWindowPos(hwnd, None, area[0] - pad[0], area[1] - pad[1], 0, 0, 0x0001 | 0x0004 | 0x0010)  # NOSIZE
                     continue
                 w = fitted[2] - fitted[0] + pad[0] + pad[2]
                 h = fitted[3] - fitted[1] + pad[1] + pad[3]
-                user32.SetWindowPos(hwnd, None, x, y, w, h, 0x0004 | 0x0010)  # NOZORDER | NOACTIVATE
-                return
+                if (w, h) != (outer.right - outer.left, outer.bottom - outer.top) and tried != (w, h):
+                    # 크기 먼저 (제자리에서): 위치와 같이 바꾸면 창 바깥 여백이 옆 모니터에 걸쳐
+                    # Windows 가 옆 모니터 배율로 크기를 바꿔 버림 (배율 다른 두 모니터에서 실제로 봄)
+                    tried = (w, h)
+                    user32.SetWindowPos(hwnd, None, 0, 0, w, h, 0x0002 | 0x0004 | 0x0010)  # NOMOVE
+                elif (x, y) != (outer.left, outer.top):
+                    # 같은 크기를 한 번 해 봤는데 안 바뀜(창 최소 크기에 막힘 등) → 크기는 두고 위치라도 맞춤 (검수 135)
+                    user32.SetWindowPos(hwnd, None, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)  # NOSIZE
+                else:
+                    return  # 더 할 수 있는 것 없음
     except Exception:
         pass  # 못 옮겨도 프로그램 사용에는 문제없음 (Windows 가 정한 자리에 뜸)
 
