@@ -271,7 +271,7 @@ function renderHomeMaps(entries) {
   const box = document.getElementById("home-maps");
   box.replaceChildren();
   if (!entries.length) {
-    box.append(el("p", "empty", t("home.noActiveQuests")));
+    box.append(quinniNote("p", "rest", t("home.noActiveQuests")));
     return;
   }
   entries.forEach(([name, info]) => {

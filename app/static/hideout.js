@@ -165,7 +165,7 @@ async function refreshHideout() {
       return true;
     } catch (error) {
       if (revision !== hideoutLoadRevision) continue;
-      document.getElementById("ho-summary").replaceChildren(el("p", "notice", t("hideout.loadFailed", { error: error.message })));
+      document.getElementById("ho-summary").replaceChildren(quinniNote("p", "oops", t("hideout.loadFailed", { error: error.message })));
       return false;
     }
   }
@@ -364,7 +364,7 @@ function renderHideout() {
   totals.hidden = !hideout.showTotals;
   totals.replaceChildren();
   if (hideout.showTotals) {
-    if (!d.totals.length) totals.append(el("p", "empty", t("hideout.totalsEmpty")));
+    if (!d.totals.length) totals.append(quinniNote("p", "rest", t("hideout.totalsEmpty")));
     d.totals.forEach((tot) => {
       const chip = el("span", "ho-total");
       chip.title = t("hideout.totalNeededBy", { name: tot.name, list: tot.from.join(", ") });
