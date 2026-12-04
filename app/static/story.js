@@ -69,7 +69,8 @@ function chapterEyeButton(ch) {
   button.addEventListener("click", (event) => {
     event.preventDefault();   // 스토리 탭 챕터 머리(summary) 안: 눌러도 챕터가 펼쳐지거나 접히지 않게
     event.stopPropagation();  // 홈 카드: 눌러도 스토리 탭으로 넘어가지 않게
-    saveStory(chapterOffKey(ch), off ? null : "off");
+    // 켤지 끌지는 저장 차례가 왔을 때의 상태로 정함 (앞 저장을 기다리는 동안 여러 번 눌러도 누른 횟수대로, Codex 142)
+    queueStory(() => persistStoryChanges({ [chapterOffKey(ch)]: isChapterOff(ch) ? null : "off" }));
   });
   return button;
 }
