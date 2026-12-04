@@ -1732,9 +1732,24 @@ button.setup-trader-count.open .icon { transform: rotate(180deg); }
 .setup-card .lang-pick { justify-content: flex-end; margin-bottom: 4px; }
 
 /* 설정 창 탭 (일반 / 기록 관리 / 정보) */
-.settings-tabs { display: flex; gap: 6px; padding: 12px 16px 0; }
+/* 설정 탭: 폴더 모양 (고른 탭이 아래 내용과 이어짐). 제목·탭은 고정, .settings-body 만 스크롤 (MB 와 같은 모양) */
+.settings-tabs { display: flex; gap: 6px; padding: 10px 16px 0; border-bottom: 2px solid var(--border); background: var(--surface-2); }
+.settings-tab {
+  height: 34px; padding: 0 16px; margin-bottom: -2px; font-size: 13px; text-align: center;
+  background: none; color: var(--text-dim); border: 2px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0;
+}
+.settings-tab:hover { color: var(--text); }
+.settings-tab.active { color: var(--accent); font-weight: 600; background: var(--surface); border-color: var(--border); border-bottom: 2px solid var(--surface); }
+.settings-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#settings { height: min(760px, calc(100vh - 32px)); } /* 탭을 바꿔도 창 크기가 같게, 넘치는 내용은 .settings-body 안에서 스크롤 */
+#settings[open] { display: flex; flex-direction: column; }
+#settings > .settings-head, #settings > .settings-tabs { flex: none; }
+.settings-body { flex: 1; min-height: 0; overflow-y: auto; }
 .settings-item[hidden] { display: none; }
-.settings-tabs + .settings-item { border-top: 0; }
+#settings .settings-item + .settings-item { border-top: 0; }
+#settings .settings-item:not([hidden]) ~ .settings-item:not([hidden]) { border-top: 1px solid var(--border); }
+#settings .settings-item h3 { color: var(--accent); }
+.settings-warn { margin: -4px 0 0; font-size: 13px; line-height: 1.6; color: var(--warn); }
 .settings[open] { min-height: min(640px, 90vh); } /* 탭을 바꿔도 창 높이가 튀지 않게 */
 
 /* 한국어 화면: 퀘스트 제목 옆 영어 이름 (작고 흐리게, 게임 밖 자료를 찾을 때 참고용) */

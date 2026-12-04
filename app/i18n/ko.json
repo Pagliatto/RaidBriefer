@@ -421,8 +421,10 @@
     "historyCurrent": "지금 버전",
     "historyGithub": "이전 버전 기록은 GitHub 에서 보기",
     "reportTitle": "문제 신고·기능 제안",
-    "reportHelp": "버그나 바라는 점은 깃허브 Issues 에 남겨 주세요.<br>\n        ⚠ 게임 로그 파일은 올리지 마세요. 로그 안에 로그인 정보가 들어 있어요.",
-    "reportOpen": "문제 신고 열기",
+    "reportHelp": "버그나 바라는 점은 디스코드나 깃허브 Issues 에 남겨 주세요. [내용 복사]를 누르고 붙여 넣으면 버전·오류 코드·최근 기록이 같이 들어가요.",
+    "reportDiscord": "디스코드에서 질문·신고",
+    "reportGithub": "깃허브로 알리기",
+    "reportFile": "기록 파일 위치 열기",
     "resetTitle": "전체 초기화",
     "resetHelp": "숨긴 퀘스트, 제출 체크, 스토리 진행, 직접 추가한 퀘스트, 은신처 레벨·재료 체크, 에디션을 <b>모두 지우고</b>\n        처음 설정부터 다시 시작해요.<br>게임 설치 위치만 남아요. 되돌릴 수 없어요.",
     "reset": "전체 초기화",
@@ -449,7 +451,7 @@
     "shotsOpenFailed": "폴더를 열지 못했어요.",
     "tabGeneral": "일반",
     "tabRecords": "기록 관리",
-    "tabAbout": "정보"
+    "tabAbout": "정보·신고"
   },
   "alerts": {
     "title": "알림",

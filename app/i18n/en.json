@@ -421,8 +421,10 @@
     "historyCurrent": "Current",
     "historyGithub": "Older versions on GitHub",
     "reportTitle": "Report a problem · Suggest a feature",
-    "reportHelp": "Please leave bugs and ideas in GitHub Issues.<br>\n        ⚠ Don't upload game log files. They contain your login information.",
-    "reportOpen": "Open issue page",
+    "reportHelp": "Please leave bugs and ideas on Discord or GitHub Issues. Click [Copy report] and paste it to include the version, error codes and recent log.",
+    "reportDiscord": "Ask or report on Discord",
+    "reportGithub": "Report on GitHub",
+    "reportFile": "Show file location",
     "resetTitle": "Reset everything",
     "resetHelp": "Hidden quests, hand-over checks, storyline progress, manually added quests, hideout levels and secured items, and your edition are <b>all deleted</b>\n        and you start again from the first-time setup.<br>Only the game folder is kept. This can't be undone.",
     "reset": "Reset everything",
@@ -449,7 +451,7 @@
     "shotsOpenFailed": "Could not open the folder.",
     "tabGeneral": "General",
     "tabRecords": "Records",
-    "tabAbout": "About"
+    "tabAbout": "About · Report"
   },
   "alerts": {
     "title": "Alerts",
