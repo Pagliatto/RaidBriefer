@@ -1147,7 +1147,7 @@ function mapQuests(name) {
   return active.filter((q) => q.maps.includes(name));
 }
 
-// ---------- '이번 판' 퀘스트 고르기 (2026-11-28 사용자, raidPick 은 app.js) ----------
+// ---------- '이번 레이드' 퀘스트 고르기 (2026-11-28 사용자, raidPick 은 app.js. 옛 이름 '이번 판') ----------
 // 이 맵 퀘스트(모든 맵 퀘스트는 빼고)를 하나라도 골랐을 때만 걸림 → 고른 퀘스트가 없는 맵에 들어가면 지금처럼 전체
 function mapPickMode(m = mapUI.current) {
   return !!m && mapQuests(m.name).some((q) => isPicked(q.id));
@@ -1205,6 +1205,7 @@ function storyPinSteps(m = mapUI.current) {
   const covered = new Set((currentGuide()?.steps || []).map((step) => step.story_step).filter(Boolean));
   const out = [];
   for (const ch of story.data.chapters || []) {
+    if (isChapterOff(ch)) continue;  // 끈 챕터 (눈 버튼, 2026-12-04): 핀·서랍 스토리 칸 모두 빠짐
     const { items } = visibleItems(ch);
     let first = true;
     const unfinished = items.filter((it) => it.type === "section" && !isSectionDone(it));
@@ -2326,7 +2327,7 @@ function renderLootBar() {
   toggle.addEventListener("click", () => {
     lootCollapsed = !lootCollapsed;
     try { localStorage.setItem(LOOT_COLLAPSE_STORAGE, lootCollapsed ? "1" : "0"); } catch (e) { /* 저장소를 못 쓰는 창 */ }
-    updateLootToggle();
+    animateLootFold(row, updateLootToggle);
   });
   bar.append(toggle);
   updateLootToggle();
@@ -2335,6 +2336,20 @@ function renderLootBar() {
 const LOOT_COLLAPSE_STORAGE = "tarkovhelper.lootCollapsed";
 let lootCollapsed = false;
 try { lootCollapsed = localStorage.getItem(LOOT_COLLAPSE_STORAGE) === "1"; } catch (e) { /* 무시 */ }
+
+// 접기·펼치기를 높이 변화로 부드럽게 (누를 때만, 다시 그릴 때는 바로). 끝나면 효과를 지워 CSS 상태만 남김
+function animateLootFold(row, apply) {
+  row.getAnimations?.().forEach((animation) => animation.cancel());
+  const from = row.getBoundingClientRect().height;
+  apply();
+  const to = row.getBoundingClientRect().height;
+  if (from === to || reducedMotion() || document.hidden || !row.animate) return;
+  row.style.overflow = "hidden"; // 펼치는 동안 아랫줄이 넘쳐 보이지 않게
+  const animation = row.animate([{ maxHeight: `${from}px` }, { maxHeight: `${to}px` }], { duration: 220, easing: "ease-out" });
+  const done = () => { row.style.overflow = ""; };
+  animation.onfinish = done;
+  animation.oncancel = done;
+}
 
 // 첫 줄 아래로 넘어간 아이콘 수를 세서 버튼 글자·보이기를 정함 (창 크기가 바뀌어도 다시 계산)
 function updateLootToggle() {
@@ -2530,7 +2545,7 @@ function renderDrawerGuide(list, m) {
   if (!data) {
     // 입장 시점/장비는 로그로 알 수 없음: The Ticket 진행 중이면 준비 안내를 제공한다.
     const ch = typeof story !== "undefined" && story.data?.chapters.find((ch) => ch.id === "the-ticket");
-    if (m.key !== "shoreline" || !mapGuide.prep?.steps?.length || !ch || !isChapterStarted(ch) || isChapterDone(ch.id)) return 0;
+    if (m.key !== "shoreline" || !mapGuide.prep?.steps?.length || !ch || !isChapterStarted(ch) || isChapterDone(ch.id) || isChapterOff(ch)) return 0;
     const row = el("li", "drawer-guide");
     row.append(guidePrepDetails(mapGuide.prep, t("map.guideEntry"), "guide/shoreline/prep"));
     list.append(row);
@@ -2736,10 +2751,10 @@ function renderDrawer() {
     name.addEventListener("click", () => goToQuests([q.id]));
     if (tag) name.append(el("span", "drawer-quest-tag", tag));
     const heading = el("div", "drawer-quest-heading");
+    // 고르기 네모는 홈 '할 일'에만 (2026-12-05 사용자: 서랍에선 목표 체크 동그라미와 붙어 '퀘스트 완료'로 읽힘)
     heading.append(name);
     const wiki = questWikiLink(q);
     if (wiki) heading.append(wiki);
-    heading.append(pickButton(q.id));  // '＋ 이번 판' / '✓ 이번 판' (레이드 중에도 더 고르기)
     li.append(heading);
     const keyLine = drawerKeyLine(q, m.name);
     if (keyLine) li.append(keyLine);
@@ -2869,11 +2884,45 @@ function foldDrawerSections(list) {
       button.append(" " + button.dataset.label);
       li.replaceChildren(button);
       li.classList.toggle("folded", !open);
-      button.addEventListener("click", () => setDrawerFold(li.dataset.fold, isFolded(li.dataset.fold)));
+      button.addEventListener("click", () => animateDrawerFold(li.dataset.fold, isFolded(li.dataset.fold)));
     } else if (key) {
       li.dataset.foldIn = key;
       li.classList.toggle("drawer-folded", isFolded(key));
     }
+  });
+}
+
+// 서랍 칸 접기·펼치기를 부드럽게 (버튼을 누를 때만. 핀으로 찾아갈 때 펼치기는 바로).
+// 줄마다 높이·위아래 여백을 0 ↔ 원래 값으로 움직이고, 끝나면 효과를 지워 CSS 상태만 남김
+function animateDrawerFold(key, open) {
+  const list = document.getElementById("drawer-list");
+  const rows = () => [...list.querySelectorAll(`:scope > li[data-fold-in="${key}"]`)];
+  rows().forEach((li) => li.getAnimations?.().forEach((animation) => animation.cancel()));
+  if (reducedMotion() || document.hidden || !list.animate) { setDrawerFold(key, open); return; }
+  const SIDES = ["paddingTop", "paddingBottom", "marginTop", "marginBottom", "borderTopWidth", "borderBottomWidth"];
+  const shape = (li) => {
+    const cs = getComputedStyle(li);
+    const full = { maxHeight: `${li.getBoundingClientRect().height}px`, opacity: 1 };
+    const none = { maxHeight: "0px", opacity: 0 };
+    SIDES.forEach((side) => { full[side] = cs[side]; none[side] = "0px"; });
+    return [none, full];
+  };
+  const play = (li, frames, done) => {
+    li.style.overflow = "hidden";
+    const animation = li.animate(frames, { duration: 200, easing: "ease-out" });
+    animation.onfinish = () => { li.style.overflow = ""; done?.(); };
+    animation.oncancel = () => { li.style.overflow = ""; };
+  };
+  if (open) {
+    setDrawerFold(key, true);
+    rows().forEach((li) => play(li, shape(li)));
+    return;
+  }
+  const shapes = rows().map((li) => [li, shape(li)]); // 접기 전 높이를 재 둠
+  setDrawerFold(key, false);
+  shapes.forEach(([li, [none, full]]) => {
+    li.classList.remove("drawer-folded"); // 움직이는 동안만 보이게 두고, 끝나면 다시 접음
+    play(li, [full, none], () => { if (isFolded(key)) li.classList.add("drawer-folded"); });
   });
 }
 
@@ -3078,6 +3127,31 @@ function highlightDrawer(n, flash = false) {
   }
 }
 
+// 서랍(할 일·표시) 전체 열고 닫기를 폭 변화로 부드럽게 (버튼을 누를 때만. 핀으로 여는 것 등은 바로).
+// 움직이는 동안 안쪽 목록은 다 열린 폭으로 고정해 글자가 좁은 폭에서 줄바꿈되며 출렁이지 않게 함.
+// 지도 크기는 지도 칸의 ResizeObserver 가 매 화면 맞춤. 끝나면 효과를 지워 CSS 상태만 남김
+function animatePaneWidth(pane, apply) {
+  pane.getAnimations?.().forEach((animation) => animation.cancel());
+  const PROPS = ["width", "opacity", "borderLeftWidth", "borderRightWidth", "borderTopWidth", "borderBottomWidth"];
+  const snap = () => { const cs = getComputedStyle(pane); return Object.fromEntries(PROPS.map((p) => [p, cs[p]])); };
+  const from = snap();
+  apply();
+  const to = snap();
+  if (from.width === to.width || reducedMotion() || document.hidden || !pane.animate) return;
+  const inner = [...pane.children];
+  const full = Math.max(parseFloat(from.width), parseFloat(to.width)) - 2; // 테두리 1px 씩
+  inner.forEach((child) => { child.style.minWidth = `${full}px`; });
+  pane.style.overflow = "hidden";
+  const animation = pane.animate([from, to], { duration: 200, easing: "ease-out" });
+  // 취소 알림은 늦게 오므로, 연타로 새 움직임이 시작됐으면 그쪽 고정을 지우지 않음
+  const done = () => {
+    if (pane.getAnimations?.().some((other) => other !== animation && other.playState === "running")) return;
+    pane.style.overflow = ""; inner.forEach((child) => { child.style.minWidth = ""; });
+  };
+  animation.onfinish = done;
+  animation.oncancel = done;
+}
+
 function setDrawer(open) {
   if (!open && mapUI.guideRaid?.pending && mapUI.current?.key === "terminal") {
     mapUI.guideRaid.opened = true; // 응답 대기 중 직접 닫아도 이번 판에는 다시 열지 않음
@@ -3090,7 +3164,7 @@ function setDrawer(open) {
   btn.setAttribute("aria-expanded", open);
   const arrow = btn.querySelector(".drawer-arrow");
   if (arrow) arrow.innerHTML = iconSvg(open ? "chevron-right" : "chevron-left", 15);
-  // 폭은 즉시 확정하고 지도 크기를 먼저 맞춘 뒤 서랍 내용만 나타낸다.
+  // 폭은 여기서 확정(버튼으로 누르면 animatePaneWidth 가 그 사이를 부드럽게 이음)하고 지도 크기를 맞춘 뒤 서랍 내용을 나타낸다.
   document.getElementById("map-drawer").inert = !open;
   if (changed && mapUI.leaflet) fitFull(mapUI.leaflet, false);
   const list = document.getElementById("drawer-list");
@@ -3328,7 +3402,9 @@ function updateMeForState(s) {
 
 // ---------- 이벤트 연결 ----------
 document.getElementById("map-select").addEventListener("change", (e) => chooseMap(e.target.value));
-document.getElementById("drawer-toggle").addEventListener("click", () => setDrawer(!mapUI.drawerOpen));
+document.getElementById("drawer-toggle").addEventListener("click", () => {
+  animatePaneWidth(document.getElementById("map-drawer"), () => setDrawer(!mapUI.drawerOpen));
+});
 
 document.addEventListener("tab-shown", (e) => {
   if (mapEditor.active && e.detail !== "map") { showTab("map"); return; }
@@ -3486,7 +3562,10 @@ function renderLayerDrawer() {
     const count = layerCount(key);
     const name = el("span", "layer-name", info.label);
     if (count !== null) name.append(el("small", "layer-count", ` ${count}`));
-    btn.append(mark, name, el("span", "layer-state", on ? t("map.layerOn") : t("map.layerOff")));
+    // 켜짐/꺼짐 상태는 다른 숨기기 버튼과 같은 눈 아이콘으로 (뜬 눈 = 지도에 보임)
+    const state = el("span", "layer-state");
+    state.innerHTML = iconSvg(on ? "eye" : "eye-off", 16);
+    btn.append(mark, name, state);
     btn.addEventListener("click", () => setLayer(key, !layerOn(key)));
     list.append(btn);
   });
@@ -3870,7 +3949,9 @@ function updateFloorNav() {
 }
 
 // 왼쪽 서랍 연결
-document.getElementById("layer-toggle-btn").addEventListener("click", () => setLayerDrawer(!mapUI.layerDrawerOpen));
+document.getElementById("layer-toggle-btn").addEventListener("click", () => {
+  animatePaneWidth(document.getElementById("layer-drawer"), () => setLayerDrawer(!mapUI.layerDrawerOpen));
+});
 renderLayerDrawer();
 (() => {
   let open = false;

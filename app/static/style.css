@@ -396,6 +396,21 @@ main { flex: 1; padding: 16px 20px; }
   text-align: left;
 }
 .home-story-row:hover { border-color: var(--text-faint); }
+/* 눈 버튼 (2026-12-04): 스토리 챕터 켜기/끄기(홈 카드 오른쪽 위·스토리 탭 챕터 머리 끝)·퀘스트 숨기기 */
+.home-story-card { position: relative; display: grid; min-width: 0; }
+.home-story-card > .home-story-row { padding-right: 40px; }
+.home-story-card > .eye-btn { position: absolute; top: 4px; right: 4px; }
+.eye-btn {
+  flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: 1px solid transparent; border-radius: 5px; background: none; color: var(--text-dim); cursor: pointer;
+}
+.eye-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-2); }
+.eye-btn.off { color: var(--text-faint); }
+/* 끈 챕터: 없애지 않고 회색으로 '꺼진 느낌'만 (눈 버튼은 또렷하게 남겨 다시 켤 수 있게) */
+.home-story-card.off > .home-story-row,
+.chapter.off > summary .chapter-top > :not(.eye-btn),
+.chapter.off > summary .chapter-next { opacity: 0.45; filter: grayscale(1); }
+.chapter.off { border-style: dashed; }
 .home-story-name { font-size: 14px; font-weight: 600; }
 .home-story-next {
   display: flex;
@@ -838,7 +853,7 @@ body.map-mode .scroll-buttons { display: none; }
 .map-drawer {
   flex: none; width: 340px; overflow-y: auto;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
-  /* 서랍 폭은 즉시 변경하고 내용만 공통 함수로 페이드한다. */
+  /* 버튼으로 열고 닫을 때는 map.js animatePaneWidth 가 폭을 부드럽게 바꾸고, 내용은 공통 함수로 페이드한다. */
 }
 .map-layout.drawer-closed .map-drawer { width: 0; opacity: 0; border-width: 0; }
 /* 출처: 따로 줄을 차지하지 않게 지도 오른쪽 아래에 작게 */
@@ -988,7 +1003,7 @@ body.map-mode .scroll-buttons { display: none; }
 .layer-drawer {
   flex: none; width: 150px; overflow-y: auto;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
-  /* 서랍 폭은 즉시 변경하고 내용만 공통 함수로 페이드한다. */
+  /* 버튼으로 열고 닫을 때는 map.js animatePaneWidth 가 폭을 부드럽게 바꾸고, 내용은 공통 함수로 페이드한다. */
 }
 .map-layout.layers-closed .layer-drawer { width: 0; opacity: 0; border-width: 0; }
 .layer-title { padding: 8px 10px 4px; font-size: 12px; font-weight: 700; color: var(--text-faint); white-space: nowrap; }
@@ -998,7 +1013,7 @@ body.map-mode .scroll-buttons { display: none; }
   border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text-faint); font-size: 13px;
 }
 .layer-toggle .layer-mark { width: 16px; text-align: center; }
-.layer-toggle .layer-state { margin-left: auto; font-size: 10px; font-weight: 700; }
+.layer-toggle .layer-state { margin-left: auto; display: inline-grid; place-items: center; }
 .layer-toggle.on { color: var(--text); border-color: #44474d; background: var(--surface-2); }
 .layer-toggle.on .layer-state { color: var(--ok); }
 
@@ -1072,7 +1087,7 @@ body.map-mode .scroll-buttons { display: none; }
 
 /* 숨기기 버튼: 카드 오른쪽 위 모서리에 고정 (맵 칸이 많아도 밀리지 않게, 맵 칸과 다른 모양) */
 .quest.has-hide { position: relative; }
-.quest.has-hide .quest-top { padding-right: 76px; }
+.quest.has-hide .quest-top { padding-right: 44px; }
 .quest .hide-btn {
   position: absolute; top: 10px; right: 10px;
   padding: 2px 10px; border-radius: 6px; font-size: 12px;
@@ -1288,6 +1303,7 @@ body.map-mode .scroll-buttons { display: none; }
   background: var(--surface-2); border-color: var(--border); color: var(--text);
 }
 .quest .hide-btn { height: 28px; padding: 0 10px; font-size: 12px; }
+.quest .hide-btn.eye-btn { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; }
 .ho-fix button { width: 28px; height: 28px; font-size: 16px; }
 
 /* --- 고르기 버튼 (여럿 중 하나 켜짐) --- */
@@ -1393,8 +1409,6 @@ body.map-mode .scroll-buttons { display: none; }
 .home-prep-rows.pick { gap: 4px; margin: 0 -8px; }
 .home-prep-rows.pick > .home-prep-row { padding: 5px 8px; border-top: 0; background: rgb(255 255 255 / 4%); border-radius: var(--radius-sm); }
 /* 세로 순서로 채우는 2열: 상인순 정렬이 위→아래로 이어져 같은 색이 붙어 보이게 */
-.home-prep-names { columns: 2; column-gap: 12px; }
-.home-prep-names > .home-prep-src { width: 100%; margin-bottom: 4px; break-inside: avoid; }
 #home-detail .home-prep-src.go-source:hover .home-quest-name { text-decoration: underline; }
 
 
@@ -2104,6 +2118,27 @@ button.home-map, button.home-story-row, button.choice-option, button.prep-item, 
 .loot-strip .loot-label { font-size: 13px; font-weight: 600; color: var(--text-dim); margin-right: 2px; }
 .loot-strip .loot-icon { box-sizing: border-box; width: 32px; min-width: 32px; height: 32px; border-radius: 5px; border-color: var(--border-strong); }
 .loot-strip .loot-icon img { width: 28px; height: 28px; }
+/* 필요템 D안 (2026-12-04 사용자): 칸 40px, 개수는 그림을 덮지 않게 칸 밖 오른쪽 위 배지.
+   배지가 위·오른쪽으로 삐져나오므로 줄 위쪽·오른쪽에 자리를 두고, 접었을 때도 첫 줄 배지가 잘리지 않게 함 */
+.loot-strip .loot-items { gap: 12px 10px; padding: 8px 8px 0 0; }
+.loot-strip .loot-icon { width: 40px; min-width: 40px; height: 40px; }
+.loot-strip .loot-icon img { width: 36px; height: 36px; }
+.loot-strip .loot-icon:has(.loot-text) { width: auto; }
+.loot-strip .loot-count, .home-collect .collect-count {
+  top: -8px; right: -8px; bottom: auto; z-index: 1;
+  padding: 0 4px; border-radius: 8px; line-height: 15px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text);
+}
+.loot-strip > .loot-label { line-height: 40px; margin-top: 8px; }
+.loot-strip > .loot-toggle { height: 40px; margin-top: 8px; }
+.loot-strip.collapsed .loot-items { max-height: 48px; } /* 위 배지 자리 8px + 칸 40px (border-box 라 패딩 포함) */
+/* 홈 '뭘 모아 올까?'도 지도 필요템과 같은 모양 (2026-12-04 사용자): 칸 40px, 개수는 칸 밖 오른쪽 위.
+   은신처 '은' 표시는 칸 안 왼쪽 아래에 작게 (밖에 두면 옆 칸 개수 배지와 붙어 어지러움, 2026-12-04 사용자: 아래로) */
+.home-collect .collect-icons { gap: 12px 10px; padding: 8px 8px 0 0; }
+.home-collect .collect-icon { width: 40px; min-width: 40px; height: 40px; }
+.home-collect .collect-icon:has(.collect-text) { width: auto; }
+.home-collect .collect-icon img { width: 36px; height: 36px; }
+.home-collect .collect-ho { left: 1px; top: auto; bottom: 1px; padding: 0 3px; border-radius: 4px; font-size: 10px; line-height: 13px; border: none; }
 
 /* 맵 전용 색: 색상환을 고르게 나눠 맵끼리 바로 구분되게 (2026-11-21 사용자: 흐리면 구분 안 됨). 모든 태그·필터에서 공유 */
 :root {
@@ -2672,33 +2707,48 @@ button.goal-check:hover { border-color: var(--ok); }
 .goal-away-button:hover { color: var(--text); background: var(--surface-2); }
 .goal-away-button svg { flex: none; }
 
-/* ---------- '이번 판' 퀘스트 고르기 (2026-11-28 사용자) ---------- */
-/* 버튼: 안 고름 = 테두리만 '＋ 이번 판', 고름 = 꽉 찬 '✓ 이번 판' (해낸 목표 동그라미와 헷갈리지 않게 글자 버튼) */
-.pick-toggle {
-  display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex: none;
-  padding: 2px 8px; border: 1px solid var(--border-strong, var(--border)); border-radius: 999px;
-  background: none; color: var(--text-dim); font: inherit; font-size: 11px; font-weight: 600;
-  white-space: nowrap; text-align: center; cursor: pointer; align-self: start; margin-top: 2px;
+/* ---------- '이번 레이드' 퀘스트 고르기 (2026-11-28 사용자, 2026-12-05 글씨 버튼 → 네모 칸 + 위쪽 칸) ---------- */
+/* 네모 칸: 줄 맨 앞. 안 고름 = 빈 네모, 고름 = 강조색 네모 + 체크 (해낸 목표 체크는 동그라미라 모양으로 구분) */
+.pick-box {
+  flex: none; position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; margin-top: 3px;
+  border: 1.5px solid var(--text-faint); border-radius: 4px; background: none; color: #111; cursor: pointer; align-self: start;
 }
-.pick-toggle:hover { color: var(--text); border-color: var(--accent); }
-.pick-toggle.on { background: var(--accent); border-color: var(--accent); color: #111; }
-.pick-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* 홈 줄: 세 번째 칸에 버튼. 고른 줄은 옅은 배경만 (테두리는 지도 핀 누른 줄 강조와 겹치지 않게 안 씀) */
-.home-prep-row { grid-template-columns: 190px minmax(0, 1fr) auto; }
+.pick-box::after { content: ""; position: absolute; inset: -6px; } /* 작은 칸: 눌리는 범위만 넓힘 */
+.pick-box:hover { border-color: var(--accent); }
+.pick-box.on { background: var(--accent); border-color: var(--accent); }
+.pick-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pick-box-space { width: 18px; }
+/* 홈 줄: 첫 칸에 네모. 고른 줄은 옅은 배경만 (테두리는 지도 핀 누른 줄 강조와 겹치지 않게 안 씀) */
+.home-prep-row { grid-template-columns: 18px 172px minmax(0, 1fr); }
 .home-prep-row.picked { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: var(--radius-sm); }
 .home-prep-rows:not(.pick) > .home-prep-row.picked { margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
 .home-prep-shared-only { padding-top: 4px; font-size: 12px; color: var(--text-faint); }
-.home-prep-names > .home-prep-name { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 4px; break-inside: avoid; border-radius: var(--radius-sm); }
-.home-prep-name > .home-prep-src { flex: 1; min-width: 0; }
-.home-prep-name.picked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-/* '할 일' 제목 줄: 오른쪽 끝 '고르기 풀기' + 아래 안내 한 줄 */
 .home-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .home-detail-head .home-detail-title { margin-bottom: 0; }
-.home-pick-clear { flex: none; padding: 3px 10px; font-size: 12px; text-align: center; }
+/* '할 일' 맨 위 '이번 레이드' 칸: 고른 퀘스트 이름 칩(× 빼기) + 모두 빼기. 고른 게 없으면 칸 없음 */
+.home-pick-tray {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 10px; padding: 6px 8px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.home-pick-tray-label { display: inline-flex; align-items: center; gap: 4px; margin-right: 2px; font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.home-pick-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 1px 2px 1px 8px;
+  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); font-size: 12px;
+}
+.home-pick-chip-name { min-width: 0; overflow-wrap: anywhere; }
+.home-pick-chip.other { background: var(--surface-2); color: var(--text-dim); }
+.home-pick-chip-map { font-size: 11px; color: var(--text-faint); white-space: nowrap; }
+.home-pick-chip-x {
+  flex: none; position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0;
+  border: 0; border-radius: 4px; background: none; color: var(--text-dim); cursor: pointer;
+}
+.home-pick-chip-x::after { content: ""; position: absolute; inset: -4px; }
+.home-pick-chip-x:hover { color: var(--text); background: rgb(255 255 255 / 8%); }
+.home-pick-clear { flex: none; margin-left: auto; padding: 2px 10px; font-size: 12px; text-align: center; }
 .home-pick-hint { margin: 4px 0 8px; font-size: 12px; color: var(--text-faint); }
-.home-pick-hint.on { color: var(--accent); }
-/* 고르지 않은 퀘스트: 제자리에서 흐리게 (버튼은 또렷하게 → 바로 더 고를 수 있게) */
-.home-prep-row.inactive > :not(.pick-toggle), .home-prep-name.inactive > .home-prep-src { opacity: 0.45; }
+/* 고르지 않은 퀘스트: 제자리에서 흐리게 (네모는 또렷하게 → 바로 더 고를 수 있게) */
+.home-prep-row.inactive > :not(.pick-box) { opacity: 0.45; }
 .prep-item.inactive { opacity: 0.45; }
 /* 맵 카드: 이 맵에서 고른 수 */
 .home-map-picked { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #111; font-size: 11px; font-weight: 700; }
@@ -2711,7 +2761,6 @@ button.goal-check:hover { border-color: var(--ok); }
 /* 서랍: 고른 퀘스트는 옅은 배경 (핀 누른 줄의 테두리 강조와 겹치지 않게 배경만), 이름 옆 '자리 없음'·'모든 맵' 표시 */
 .drawer-quest.picked { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .drawer-quest-tag { flex: none; font-size: 11px; font-weight: 600; color: var(--text-faint); }
-.drawer-quest-heading .pick-toggle { margin-top: 0; }
 .drawer-subdivider { padding: 4px 12px; font-size: 11px; font-weight: 600; color: var(--text-faint); border-top: 1px solid var(--border); }
 
 /* 게임 모드별 색 (2026-11-29 사용자 확정: PvE 민트·PvP 구리·시즌 보라, game-modes.md 12번)

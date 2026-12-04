@@ -652,9 +652,13 @@ function renderQuest(q, list = state.list) {
   // 진행 중 / 숨김 목록에서는 "안 할 퀘스트" 숨기기·다시 보기 버튼
   if (list === "in_progress" || list === "hidden") {
     const hidden = !!state.hidden[q.id];
-    const btn = el("button", "hide-btn", hidden ? t("quest.show") : t("quest.hide"));
+    // 글씨 대신 눈 버튼 (2026-12-04 사용자: 스토리 챕터 눈 버튼과 통일). 숨긴 퀘스트는 감은 눈
+    const btn = el("button", "hide-btn eye-btn" + (hidden ? " off" : ""));
     btn.type = "button";
+    btn.setAttribute("aria-pressed", String(hidden));
     btn.title = hidden ? t("quest.showHint") : t("quest.hideHint");
+    btn.setAttribute("aria-label", btn.title);
+    btn.append(icon(hidden ? "eye-off" : "eye", 16));
     btn.addEventListener("click", () => toggleHidden(q.id, !hidden));
     // 맵 칸 사이에 두면 맵이 많을 때(예: 타르코프의 저격수) 밀려서 맵 칸처럼 보임 → 카드 오른쪽 위에 고정
     li.classList.add("has-hide");
@@ -956,8 +960,8 @@ function saveCheck(kind, key, value) {
 function toggleHidden(key, value) { return saveCheck("hidden", key, value); }
 function toggleHanded(key, value) { return saveCheck("handed", key, value); }
 
-// ---------- '이번 판' 퀘스트 고르기 (2026-11-28 사용자, 서버 raid_pick.py) ----------
-// 홈 '할 일'·지도 서랍에서 고른 퀘스트만 지도 핀·준비물에 보임. 아무것도 안 고르면 지금과 같음.
+// ---------- '이번 레이드' 퀘스트 고르기 (2026-11-28 사용자, 서버 raid_pick.py. 옛 이름 '이번 판') ----------
+// 홈 '할 일'에서 고른 퀘스트만 지도 핀·준비물에 보임. 아무것도 안 고르면 지금과 같음.
 // quests 는 고른 순서 = 지도 번호 순서. 레이드가 끝나면 서버가 비움(cleared = 방금 풀림 안내).
 // 상태는 /api/state 의 pick 으로 2초마다 받고(topbar.js), 바뀌면 'raid-pick-changed' 를 알림
 const raidPick = { quests: [], show_all: false, cleared: false };
@@ -983,14 +987,16 @@ function saveRaidPick(body) {
     }
   });
 }
-// '＋ 이번 판' / '✓ 이번 판' 버튼 (홈 줄·지도 서랍 줄 오른쪽 끝)
+// '이번 레이드' 고르기 네모 칸 (홈 '할 일' 줄 맨 앞. 지도 서랍에는 없음). 2026-12-05 사용자: 글씨 버튼 → 작은 네모
+// (해낸 목표 체크는 동그라미라 모양으로 구분). 고른 퀘스트는 홈 맨 위 '이번 레이드' 칸에 모임
 function pickButton(questId) {
   const on = isPicked(questId);
-  const button = el("button", "pick-toggle" + (on ? " on" : ""));
+  const button = el("button", "pick-box" + (on ? " on" : ""));
   button.type = "button";
   button.setAttribute("aria-pressed", on);
   button.title = t(on ? "pick.removeHint" : "pick.addHint");
-  button.append(icon(on ? "check" : "plus", 12), el("span", "", t("pick.label")));
+  button.setAttribute("aria-label", button.title);
+  if (on) button.append(icon("check", 12));
   button.addEventListener("click", (event) => {
     event.stopPropagation();
     saveRaidPick({ quest: questId, on: !on });

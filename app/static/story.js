@@ -50,6 +50,31 @@ function isChapterDone(chapterId) {
   }
 }
 
+// ---------- 챕터 끄기 (눈 버튼, 2026-12-04 사용자) ----------
+// 끈 챕터: 카드는 회색으로 남고, 지도 핀·서랍·홈 '할 일'·'뭘 모아 올까?'에서 빠짐.
+// 레이드가 끝나도 안 풀리고 다시 켤 때까지 유지 → 단계 체크와 같은 기록(story.pos)에 "챕터id~off": "off"
+// (모드마다 따로, 프레스티지 때는 다른 스토리 기록과 함께 비워짐)
+function chapterOffKey(ch) { return `${ch.id}~off`; }
+function isChapterOff(ch) { return story.pos[chapterOffKey(ch)] === "off"; }
+
+// 눈 버튼 하나 (홈 '진행 중인 스토리' 카드·스토리 탭 챕터 머리에 같이 씀, 모양은 퀘스트 숨기기와 같은 .eye-btn)
+function chapterEyeButton(ch) {
+  const off = isChapterOff(ch);
+  const button = el("button", "eye-btn" + (off ? " off" : ""));
+  button.type = "button";
+  button.setAttribute("aria-pressed", String(off));
+  button.title = t(off ? "story.chapterOnHint" : "story.chapterOffHint");
+  button.setAttribute("aria-label", button.title);
+  button.append(icon(off ? "eye-off" : "eye", 16));
+  button.addEventListener("click", (event) => {
+    event.preventDefault();   // 스토리 탭 챕터 머리(summary) 안: 눌러도 챕터가 펼쳐지거나 접히지 않게
+    event.stopPropagation();  // 홈 카드: 눌러도 스토리 탭으로 넘어가지 않게
+    // 켤지 끌지는 저장 차례가 왔을 때의 상태로 정함 (앞 저장을 기다리는 동안 여러 번 눌러도 누른 횟수대로, Codex 142)
+    queueStory(() => persistStoryChanges({ [chapterOffKey(ch)]: isChapterOff(ch) ? null : "off" }));
+  });
+  return button;
+}
+
 // 조건 하나의 지금 값
 function conditionValue(active, key) {
   if (key.startsWith("done:")) return isChapterDone(key.slice(5));
@@ -348,7 +373,7 @@ function renderChapter(ch) {
   const finishedAll = !current && !pending;
 
   const card = document.createElement("details");
-  card.className = "chapter" + (finishedAll ? " finished" : "");
+  card.className = "chapter" + (finishedAll ? " finished" : "") + (isChapterOff(ch) && !finishedAll ? " off" : "");
   card.dataset.chapterId = ch.id;
   card.open = story.open.has(ch.id);
   // 펼치기 효과는 뺌 (2026-11-21 사용자: 다시 그릴 때마다 여러 번 깜빡임)
@@ -366,6 +391,7 @@ function renderChapter(ch) {
   bar.append(fill);
   // 갈림길을 아직 안 고르면 뒤 단계 수를 모르니 "+" 표시
   top.append(bar, el("span", "chapter-count", `${doneCount}/${required.length}${pending ? "+" : ""}`));
+  if (!finishedAll) top.append(chapterEyeButton(ch));  // 끝낸 챕터는 어디에도 안 나오므로 버튼 없음
   summary.append(top);
   const next = el("div", "chapter-next");
   if (current) {
