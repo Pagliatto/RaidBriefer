@@ -612,7 +612,8 @@ main { flex: 1; padding: 16px 20px; }
 }
 .manual-mark.source-unknown { color: var(--warn); border-color: var(--warn); }
 .story-coming { color: var(--text-faint); font-size: 14px; text-align: center; margin: 16px 0; }
-.credit { color: var(--text-faint); font-size: 12px; margin-top: 16px; }
+.credit { color: var(--text-faint); font-size: 12px; margin: 16px 0 0; }
+.quinni-end + .credit { margin-top: 8px; }  /* 스토리 탭: 퀴니 바로 아래 출처, 꼬리말 앞 빈칸 줄임 */
 
 /* 오른쪽 아래 맨 위로/맨 아래로 버튼 */
 .scroll-buttons {
