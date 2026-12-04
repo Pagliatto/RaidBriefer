@@ -5,9 +5,9 @@
 // state(app.js), story / visibleItems / 체크 판정(story.js), el / PREP_CLASS(app.js) 를 같이 씀
 
 const home = { map: null, pickMode: false };  // map: 고른 맵 이름 (null = 접힘, 처음에는 접혀 있음)
-// pickMode: 지금 '할 일' 칸의 맵에서 '이번 판' 퀘스트를 하나라도 골랐는지 → 고르지 않은 줄은 제자리에서 흐리게
+// pickMode: 지금 '할 일' 칸의 맵에서 '이번 레이드' 퀘스트를 하나라도 골랐는지 → 고르지 않은 줄은 제자리에서 흐리게
 
-// 이 퀘스트·챕터 줄이 이번 판에 안 쓰이는지 (스토리는 고르지 않으므로 늘 쓰임)
+// 이 퀘스트·챕터 줄이 이번 레이드에 안 쓰이는지 (스토리는 고르지 않으므로 늘 쓰임)
 function homeInactive(from) {
   return home.pickMode && from.type === "quest" && !isPicked(from.id);
 }
@@ -179,17 +179,33 @@ function homePrepSource(from, mapName) {
   return name;
 }
 
-// 준비물이 하나도 없는 퀘스트(바로 출발): 예전 퀘스트 목록처럼 2열 (모든 퀘스트가 화면에 한 번씩은 보이게)
+// 이 맵에서 아직 안 한 목표를 짧게 한 줄 ('챙길 것 없음' 줄 오른쪽. 2026-12-05 사용자: 이름만으로는 무슨 일인지 모름)
+// 첫 목표 + 나머지 개수. 할 목표가 없으면(다 체크) 빈 글
+function homeGoalLine(q, mapName) {
+  const goals = (q.objectives || []).filter((o) => goalOnMap(o, mapName) && !goalDone(q, o));
+  const main = goals.filter((o) => !o.optional);
+  const list = main.length ? main : goals;
+  if (!list.length) return "";
+  return list.length > 1 ? t("home.prepGoalMore", { text: list[0].text, n: list.length - 1 }) : list[0].text;
+}
+
+// 준비물이 하나도 없는 퀘스트(챙길 것 없음, 옛 이름 '바로 출발'): 다른 묶음과 같은 줄 모양으로 이름 + 할 목표 한 줄
 function renderHomeNoPrep(box, sources, mapName) {
   if (!sources.length) return;
   box.append(homeHead("arrow-right", t("home.prepNoneLabel"), sources.length));
-  const names = el("div", "home-prep-names");
+  const rows = el("div", "home-prep-rows");
+  const quests = activeQuests();
   sources.sort(byTrader).forEach((f) => {
-    const item = el("div", "home-prep-name" + (isPicked(f.id) ? " picked" : "") + (homeInactive(f) ? " inactive" : ""));
-    item.append(homePrepSource(f, mapName), pickButton(f.id));
-    names.append(item);
+    const line = el("div", "home-prep-row" + (isPicked(f.id) ? " picked" : "") + (homeInactive(f) ? " inactive" : ""));
+    const q = quests.find((x) => x.id === f.id);
+    const goal = el("button", "home-prep-step go-source", q ? homeGoalLine(q, mapName) : "");
+    goal.type = "button";
+    goal.title = t("home.questDetailHint");
+    goal.addEventListener("click", () => goToSource([f]));
+    line.append(pickButton(f.id), homePrepSource(f, mapName), goal);
+    rows.append(line);
   });
-  box.append(names);
+  box.append(rows);
 }
 
 // 퀘스트(챕터) 줄 하나: 이름표 + 그 몫의 준비물 칩 + (퀘스트면) '이번 판' 버튼. 고른 줄은 옅은 배경
@@ -198,9 +214,9 @@ function homePrepRow(s, mapName) {
   const chips = el("div", "prep");
   s.items.forEach((it) => homePrepChip(chips, it.p, it.count, [s.from]));
   if (!s.items.length && !s.none) chips.append(el("span", "home-prep-shared-only", t("home.prepSharedOnly")));
-  line.append(homePrepSource(s.from, mapName), chips);
+  // 맨 앞 칸: 퀘스트는 '이번 레이드' 네모, 스토리는 고르지 않으므로 빈 자리 (줄 맞춤)
+  line.append(s.from.type === "quest" ? pickButton(s.from.id) : el("span", "pick-box-space"), homePrepSource(s.from, mapName), chips);
   if (s.from.type === "quest") {
-    line.append(pickButton(s.from.id));
     line.classList.toggle("picked", isPicked(s.from.id));
     line.classList.toggle("inactive", homeInactive(s.from));
   }
@@ -218,7 +234,7 @@ function renderHomePrep(box, prep, mapName) {
     const rows = el("div", "home-prep-rows");
     if (shared.length) {
       const line = el("div", "home-prep-row shared");
-      line.append(el("span", "home-prep-label", t("home.prepShared")));
+      line.append(el("span", "pick-box-space"), el("span", "home-prep-label", t("home.prepShared")));
       const chips = el("div", "prep");
       shared.forEach((p) => {
         // 이번 판으로 고른 게 있으면 개수는 고른 퀘스트(와 스토리) 몫만, 하나도 안 쓰면 칩을 흐리게 (전체 개수 그대로)
@@ -276,7 +292,7 @@ function renderHomeMaps(entries) {
     const counts = el("span", "home-map-count");
     counts.textContent = t("home.mapQuestCount", { n: info.quests.length }) + (info.stories.length ? t("home.mapStoryCount", { n: info.stories.length }) : "");
     card.append(counts);
-    // 이 맵에서 '이번 판'으로 고른 퀘스트 수 (맵 카드를 바꿔 가며 골라도 어디에 골랐는지 보이게)
+    // 이 맵에서 '이번 레이드'로 고른 퀘스트 수 (맵 카드를 바꿔 가며 골라도 어디에 골랐는지 보이게)
     const picked = info.quests.filter((q) => isPicked(q.id)).length;
     if (picked) {
       const badge = el("span", "home-map-picked");
@@ -298,6 +314,43 @@ function renderHomeMaps(entries) {
   updateHomeRaidMarks();
 }
 
+// '이번 레이드' 칸 (2026-12-05 사용자: 줄마다 글씨 버튼 대신 위쪽 칸). 고른 퀘스트가 있을 때만 '할 일' 맨 위에.
+// 고른 퀘스트 이름 칩(×로 빼기) + 모두 빼기. 다른 맵에서 고른 것은 흐리게 + 맵 이름 (이 맵 지도에는 안 걸림).
+// 아무것도 안 골랐으면 칸 없음. 레이드가 끝나 풀린 직후에만 그 안내 한 줄
+function renderPickTray(box, here) {
+  if (!raidPick.quests.length) {
+    if (raidPick.cleared) box.append(el("p", "home-pick-hint", t("pick.hintCleared")));
+    return;
+  }
+  const quests = activeQuests();
+  const tray = el("div", "home-pick-tray");
+  const label = el("span", "home-pick-tray-label");
+  label.append(icon("check", 13), el("span", "", t("pick.label")));
+  label.title = t("pick.trayHint");
+  tray.append(label);
+  raidPick.quests.forEach((id) => {
+    const q = quests.find((x) => x.id === id);
+    if (!q) return;  // 끝냈거나 숨긴 퀘스트
+    const other = !here.has(id);
+    const chip = el("span", "home-pick-chip" + (other ? " other" : ""));
+    chip.append(el("span", "home-pick-chip-name", q.name));
+    if (other && q.maps && q.maps.length) chip.append(el("span", "home-pick-chip-map", q.maps.join(" · ")));
+    const remove = el("button", "home-pick-chip-x");
+    remove.type = "button";
+    remove.title = t("pick.removeHint");
+    remove.setAttribute("aria-label", `${q.name} · ${remove.title}`);
+    remove.append(icon("x", 12));
+    remove.addEventListener("click", () => saveRaidPick({ quest: id, on: false }));
+    chip.append(remove);
+    tray.append(chip);
+  });
+  const clear = el("button", "home-pick-clear", t("pick.clearAll"));
+  clear.type = "button";
+  clear.addEventListener("click", () => saveRaidPick({ clear: true }));
+  tray.append(clear);
+  box.append(tray);
+}
+
 function renderHomeDetail(name, info) {
   const box = document.getElementById("home-detail");
   box.replaceChildren();
@@ -308,25 +361,12 @@ function renderHomeDetail(name, info) {
   const anywhere = homeAnywhere(info, name);
   const mapQuests = [...info.quests, ...anywhere];
   const pickMode = info.quests.some((q) => isPicked(q.id));
-  const only = pickMode ? new Set(mapQuests.filter((q) => isPicked(q.id)).map((q) => q.id)) : null;
   home.pickMode = pickMode;  // 줄을 지우지 않고 제자리에서 흐리게 (2026-11-28 사용자: 아래 칸으로 빼는 것보다 낫다)
 
   const head = el("div", "home-detail-head");
   head.append(el("h3", "home-detail-title", t("home.mapTodo", { name })));
-  if (raidPick.quests.length) {
-    const clear = el("button", "home-pick-clear", t("pick.clearAll"));
-    clear.type = "button";
-    clear.addEventListener("click", () => saveRaidPick({ clear: true }));
-    head.append(clear);
-  }
   box.append(head);
-  // 안내 줄: 레이드가 끝나 풀렸으면 그 말을 (다음에 고를 때까지), 아니면 지금 상태
-  const others = raidPick.quests.length - (only ? only.size : 0);
-  const hint = raidPick.cleared && !raidPick.quests.length ? t("pick.hintCleared")
-    : pickMode ? t("pick.hintPicked", { n: only.size })
-    : raidPick.quests.length ? t("pick.hintOtherMap", { n: others })
-    : t("pick.hintNone");
-  box.append(el("p", "home-pick-hint" + (pickMode ? " on" : ""), hint));
+  renderPickTray(box, new Set(mapQuests.map((q) => q.id)));
 
   // 보스 등장 확률: 들어가기 전에 챙길 것과 같이 보도록 '할 일' 칸에만 (카드는 좁아서 잘림)
   const map = typeof mapUI !== "undefined" && mapUI.maps.find((m) => m.name === name);
@@ -372,7 +412,7 @@ function renderHomeDetail(name, info) {
       step.type = "button";
       step.title = t("home.storyChapterHint");
       step.addEventListener("click", () => goToSource([from]));
-      line.append(homePrepSource(from, name), step);
+      line.append(el("span", "pick-box-space"), homePrepSource(from, name), step);
       rows.append(line);
     });
     box.append(rows);

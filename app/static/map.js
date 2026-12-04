@@ -1147,7 +1147,7 @@ function mapQuests(name) {
   return active.filter((q) => q.maps.includes(name));
 }
 
-// ---------- '이번 판' 퀘스트 고르기 (2026-11-28 사용자, raidPick 은 app.js) ----------
+// ---------- '이번 레이드' 퀘스트 고르기 (2026-11-28 사용자, raidPick 은 app.js. 옛 이름 '이번 판') ----------
 // 이 맵 퀘스트(모든 맵 퀘스트는 빼고)를 하나라도 골랐을 때만 걸림 → 고른 퀘스트가 없는 맵에 들어가면 지금처럼 전체
 function mapPickMode(m = mapUI.current) {
   return !!m && mapQuests(m.name).some((q) => isPicked(q.id));
@@ -2751,10 +2751,9 @@ function renderDrawer() {
     name.addEventListener("click", () => goToQuests([q.id]));
     if (tag) name.append(el("span", "drawer-quest-tag", tag));
     const heading = el("div", "drawer-quest-heading");
-    heading.append(name);
+    heading.append(pickButton(q.id), name);  // 이름 앞 '이번 레이드' 네모 칸 (레이드 중에도 더 고르기)
     const wiki = questWikiLink(q);
     if (wiki) heading.append(wiki);
-    heading.append(pickButton(q.id));  // '＋ 이번 판' / '✓ 이번 판' (레이드 중에도 더 고르기)
     li.append(heading);
     const keyLine = drawerKeyLine(q, m.name);
     if (keyLine) li.append(keyLine);
