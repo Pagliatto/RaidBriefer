@@ -2866,11 +2866,11 @@ button.goal-check:hover { border-color: var(--ok); }
 /* 새 소식 창: 버튼 줄 왼쪽에 손 흔드는(확성기) 퀴니 */
 .whats-new .settings-actions { align-items: flex-end; }
 .quinni-news { height: 96px; margin-right: auto; }
-/* 설정 '정보' 맨 위: 얼굴 + 한 줄 */
-.quinni-about { display: flex; align-items: center; gap: 12px; }
-.quinni-about[hidden] { display: none; }
-.quinni-about .quinni-img { height: 56px; }
-.quinni-about small { display: block; color: var(--text-faint); font-size: 12px; }
+/* 설정 '정보': 버전 칸 오른쪽에 얼굴 + 'QuinniLab 캐릭터' (MB 와 같은 모양) */
+.quinni-about { float: right; margin: 0 0 4px 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.quinni-about .quinni-img { width: 64px; height: 64px; }
+.quinni-about figcaption { font-size: 11px; color: var(--text-faint); white-space: nowrap; }
+.quinni-about-sec::after { content: ""; display: block; clear: both; }
 /* 홈 꼬리말 옆 작은 얼굴 (홈 탭일 때만) */
 .footer-text { display: flex; align-items: center; gap: 8px; }
 .quinni-footer { height: 22px; display: none; }

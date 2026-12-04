@@ -445,12 +445,9 @@
       </div>
     </section>
 
-    <section class="settings-item quinni-about" data-stab="about" hidden>
-      <img class="quinni-img" src="{{ url_for('static', filename='quinni/quinni-face.png') }}" alt="" draggable="false">
-      <div><b>{{ t('quinni.aboutTitle') }}</b><small>QuinniLab</small></div>
-    </section>
-
-    <section class="settings-item" data-stab="about" hidden>
+    <section class="settings-item quinni-about-sec" data-stab="about" hidden>
+      <!-- 버전 오른쪽 빈 곳에 퀴니 얼굴 + 'QuinniLab 캐릭터' (MB 와 같은 모양, 2026-12-05) -->
+      <figure class="quinni-about"><img class="quinni-img" src="{{ url_for('static', filename='quinni/quinni-face.png') }}" alt="" draggable="false"><figcaption>{{ t('quinni.about') }}</figcaption></figure>
       <h3>{{ t('update.settingsTitle') }}</h3>
       <p class="settings-help"><b id="update-current"></b><br>
         <span id="update-status"></span><br>
