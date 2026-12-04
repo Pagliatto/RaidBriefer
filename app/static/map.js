@@ -2327,7 +2327,7 @@ function renderLootBar() {
   toggle.addEventListener("click", () => {
     lootCollapsed = !lootCollapsed;
     try { localStorage.setItem(LOOT_COLLAPSE_STORAGE, lootCollapsed ? "1" : "0"); } catch (e) { /* 저장소를 못 쓰는 창 */ }
-    updateLootToggle();
+    animateLootFold(row, updateLootToggle);
   });
   bar.append(toggle);
   updateLootToggle();
@@ -2336,6 +2336,20 @@ function renderLootBar() {
 const LOOT_COLLAPSE_STORAGE = "tarkovhelper.lootCollapsed";
 let lootCollapsed = false;
 try { lootCollapsed = localStorage.getItem(LOOT_COLLAPSE_STORAGE) === "1"; } catch (e) { /* 무시 */ }
+
+// 접기·펼치기를 높이 변화로 부드럽게 (누를 때만, 다시 그릴 때는 바로). 끝나면 효과를 지워 CSS 상태만 남김
+function animateLootFold(row, apply) {
+  row.getAnimations?.().forEach((animation) => animation.cancel());
+  const from = row.getBoundingClientRect().height;
+  apply();
+  const to = row.getBoundingClientRect().height;
+  if (from === to || reducedMotion() || document.hidden || !row.animate) return;
+  row.style.overflow = "hidden"; // 펼치는 동안 아랫줄이 넘쳐 보이지 않게
+  const animation = row.animate([{ maxHeight: `${from}px` }, { maxHeight: `${to}px` }], { duration: 220, easing: "ease-out" });
+  const done = () => { row.style.overflow = ""; };
+  animation.onfinish = done;
+  animation.oncancel = done;
+}
 
 // 첫 줄 아래로 넘어간 아이콘 수를 세서 버튼 글자·보이기를 정함 (창 크기가 바뀌어도 다시 계산)
 function updateLootToggle() {
