@@ -355,6 +355,21 @@ function el(tag, className, text) {
   return node;
 }
 
+// 퀴니 그림 (app/static/quinni/, QuinniLab 캐릭터라 MIT 아님 → NOTICE.md). 꾸밈 그림이라 화면 읽기 프로그램은 건너뜀
+function quinniImg(pose, className) {
+  const img = el("img", "quinni-img" + (className ? " " + className : ""));
+  img.src = `/static/quinni/quinni-${pose}.png`;
+  img.alt = "";
+  img.draggable = false;
+  return img;
+}
+// 빈 목록·오류 안내: 퀴니 + 말풍선(안내 글). pose: rest(할 일 없음) / oops(오류) / map(지도 그림 없음)
+function quinniNote(tag, pose, text) {
+  const node = el(tag, "empty quinni-note quinni-" + pose);
+  node.append(quinniImg(pose), el("span", "quinni-bubble", text));
+  return node;
+}
+
 // 사용자 동작에서만 호출하며 재렌더링에 효과 상태를 남기지 않는다.
 function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -761,7 +776,7 @@ function render() {
       list.append(el("li", "list-divider", `${t(SEARCH_LIST_LABEL[k])} (${found[k].length})`));
       found[k].forEach((q) => list.append(renderQuest(q, k)));
     });
-    if (!list.children.length) list.append(el("li", "empty", t("quest.searchEmpty")));
+    if (!list.children.length) list.append(quinniNote("li", "rest", t("quest.searchEmpty")));
   } else {
     renderQuestList(list, questsOf(state.list));
   }
@@ -789,7 +804,7 @@ function renderQuestList(list, items) {
   const anywhere = (state.map !== FILTER_ALL && !NOT_A_MAP.includes(state.map) && state.list === "in_progress")
     ? anywhereQuests(items) : [];
   if (shown.length === 0 && anywhere.length === 0) {
-    list.append(el("li", "empty", t("quest.empty")));
+    list.append(quinniNote("li", "rest", t("quest.empty")));
   } else {
     shown.forEach((q) => list.append(renderQuest(q)));
     if (anywhere.length) {
@@ -901,7 +916,7 @@ async function load() {
     notice.textContent = t("quest.loadFailed", { error: err.message });
     notice.hidden = false;
     if (!state.data) {
-      document.getElementById("quest-list").replaceChildren(el("li", "empty", t("quest.retryLater")));
+      document.getElementById("quest-list").replaceChildren(quinniNote("li", "oops", t("quest.retryLater")));
     }
   }
 }

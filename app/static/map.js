@@ -1081,7 +1081,7 @@ async function loadMapList() {
     registerMapColors(data);
     document.dispatchEvent(new Event("maps-changed"));
   } catch (error) {
-    document.getElementById("map-view").replaceChildren(el("p", "empty", t("map.loadFailed", { error: error.message })));
+    document.getElementById("map-view").replaceChildren(quinniNote("p", "oops", t("map.loadFailed", { error: error.message })));
     setTimeout(loadMapList, mapListRetry);
     mapListRetry = Math.min(mapListRetry * 2, 60000);
     return;
@@ -2073,7 +2073,7 @@ async function drawMap() {
   const view = m.view;
   renderDrawer(); // 지도가 없어도 퀘스트 목록은 보여줌
   if (!view) {
-    box.append(el("p", "empty", t("map.noImage")));
+    box.append(quinniNote("p", "map", t("map.noImage")));
     return;
   }
 
@@ -2834,7 +2834,7 @@ function renderDrawer() {
     }
   } else {
     if (pinned.length) list.append(foldKey(el("li", "drawer-divider drawer-section-title", t("map.drawerQuests")), "quests"));
-    if (!here.length && !anywhere.length) list.append(el("li", "empty", t("map.noQuests")));
+    if (!here.length && !anywhere.length) list.append(quinniNote("li", "rest", t("map.noQuests")));
     pinned.forEach((q) => addQuest(q));
     if (unpinned.length) {
       list.append(foldKey(el("li", "drawer-divider" + (pinned.length ? "" : " drawer-section-title"),

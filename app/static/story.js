@@ -567,6 +567,9 @@ async function loadStoryData() {
   } catch (err) {
     notice.textContent = t("story.loadFailed", { error: err.message });
     notice.hidden = false;
+    // 아직 한 번도 못 불러왔으면(불러오는 중 글자만 있음) 그 자리에 오류 퀴니
+    const list = document.getElementById("story-list");
+    if (list.querySelector(":scope > p.empty:only-child")) list.replaceChildren(quinniNote("p", "oops", t("quest.retryLater")));
     return false;
   }
 }
@@ -881,7 +884,7 @@ function renderStoryEndings() {
     if (ch.endings_note) chart.append(el("p", "flow-note", ch.endings_note));
     host.append(chart);
   });
-  if (!host.childElementCount) host.append(el("p", "empty", t("story.flow.empty")));
+  if (!host.childElementCount) host.append(quinniNote("p", "rest", t("story.flow.empty")));
   if (focusKey) [...host.querySelectorAll("[data-flow-key]")].find((n) => n.dataset.flowKey === focusKey)?.focus({ preventScroll: true });
   drawFlowRedirects();
 }

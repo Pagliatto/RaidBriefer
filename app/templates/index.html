@@ -155,6 +155,8 @@
       <div class="home-detail" id="home-detail"></div>
       <h2 class="home-title">{{ t('home.storyTitle') }}</h2>
       <div class="home-story" id="home-story"></div>
+      <!-- 탭마다 퀴니 하나 (목록 맨 끝, 내용을 가리지 않게. 빈 목록 퀴니가 있으면 CSS 로 숨김) -->
+      <div class="quinni-end" aria-hidden="true"><img class="quinni-img" src="{{ url_for('static', filename='quinni/quinni-home.png') }}" alt="" draggable="false"><span class="quinni-bubble">{{ t('quinni.home') }}</span></div>
     </section>
 
     <!-- 퀘스트 탭 -->
@@ -184,6 +186,7 @@
       <ul class="quest-list" id="quest-list">
         <li class="empty">{{ t('common.loading') }}</li>
       </ul>
+      <div class="quinni-end" aria-hidden="true"><img class="quinni-img" src="{{ url_for('static', filename='quinni/quinni-quests.png') }}" alt="" draggable="false"><span class="quinni-bubble">{{ t('quinni.quests') }}</span></div>
     </section>
 
     <!-- 은신처 탭: 시설별 레벨 조정, 다음 레벨 재료·조건, 재료 '모았음' 체크 -->
@@ -191,6 +194,7 @@
       <div class="ho-summary" id="ho-summary"><p class="empty">{{ t('common.loading') }}</p></div>
       <div class="ho-totals" id="ho-totals" hidden></div>
       <div id="ho-list"></div>
+      <div class="quinni-end" aria-hidden="true"><img class="quinni-img" src="{{ url_for('static', filename='quinni/quinni-hideout.png') }}" alt="" draggable="false"><span class="quinni-bubble">{{ t('quinni.hideout') }}</span></div>
     </section>
 
     <!-- 지도 탭: 지도가 주인공, 퀘스트는 오른쪽 서랍 (열면 지도가 좁아짐, 덮지 않음) -->
@@ -216,6 +220,8 @@
         <div class="map-view" id="map-view"><p class="empty">{{ t('map.loadingMap') }}</p></div>
         <aside class="map-drawer" id="map-drawer">
           <ul class="drawer-list" id="drawer-list"></ul>
+          <!-- 서랍 맨 끝 작은 퀴니 (그림만). 지도 위에는 넣지 않음 -->
+          <div class="quinni-end quinni-drawer" aria-hidden="true"><img class="quinni-img" src="{{ url_for('static', filename='quinni/quinni-map.png') }}" alt="" draggable="false"></div>
         </aside>
       </div>
     </section>
@@ -231,12 +237,13 @@
       <div id="story-list" role="tabpanel" aria-labelledby="story-progress-tab">
         <p class="empty">{{ t('common.loading') }}</p>
       </div>
+      <div class="quinni-end" aria-hidden="true"><img class="quinni-img" src="{{ url_for('static', filename='quinni/quinni-story.png') }}" alt="" draggable="false"><span class="quinni-bubble">{{ t('quinni.story') }}</span></div>
       <p class="credit" id="story-credit"></p>
     </section>
   </main>
 
   <footer class="footer" id="data-footer">
-    <span id="footer"></span>
+    <span class="footer-text"><img class="quinni-img quinni-footer" src="{{ url_for('static', filename='quinni/quinni-face.png') }}" alt="" draggable="false"><span id="footer"></span></span>
     <span id="data-updating" role="status" hidden><i class="data-update-arc" aria-hidden="true"></i>{{ t('data.updating') }}</span>
   </footer>
 
@@ -352,6 +359,7 @@
     <div class="settings-item">
       <div class="whats-new-content" id="whats-new-list"></div>
       <div class="settings-actions">
+        <img class="quinni-img quinni-news" src="{{ url_for('static', filename='quinni/quinni-news.png') }}" alt="" draggable="false">
         <button type="button" id="whats-new-action" hidden>{{ t('whatsNew.brightness') }}</button>
         <button type="button" class="primary" id="whats-new-ok" autofocus>{{ t('whatsNew.ok') }}</button>
       </div>
@@ -437,7 +445,9 @@
       </div>
     </section>
 
-    <section class="settings-item" data-stab="about" hidden>
+    <section class="settings-item quinni-about-sec" data-stab="about" hidden>
+      <!-- 버전 오른쪽 빈 곳에 퀴니 얼굴 + 'QuinniLab 캐릭터' (MB 와 같은 모양, 2026-12-05) -->
+      <figure class="quinni-about"><img class="quinni-img" src="{{ url_for('static', filename='quinni/quinni-face.png') }}" alt="" draggable="false"><figcaption>{{ t('quinni.about') }}</figcaption></figure>
       <h3>{{ t('update.settingsTitle') }}</h3>
       <p class="settings-help"><b id="update-current"></b><br>
         <span id="update-status"></span><br>
