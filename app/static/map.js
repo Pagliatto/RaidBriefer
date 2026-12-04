@@ -2751,7 +2751,8 @@ function renderDrawer() {
     name.addEventListener("click", () => goToQuests([q.id]));
     if (tag) name.append(el("span", "drawer-quest-tag", tag));
     const heading = el("div", "drawer-quest-heading");
-    heading.append(pickButton(q.id), name);  // 이름 앞 '이번 레이드' 네모 칸 (레이드 중에도 더 고르기)
+    // 고르기 네모는 홈 '할 일'에만 (2026-12-05 사용자: 서랍에선 목표 체크 동그라미와 붙어 '퀘스트 완료'로 읽힘)
+    heading.append(name);
     const wiki = questWikiLink(q);
     if (wiki) heading.append(wiki);
     li.append(heading);

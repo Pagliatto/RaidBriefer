@@ -961,7 +961,7 @@ function toggleHidden(key, value) { return saveCheck("hidden", key, value); }
 function toggleHanded(key, value) { return saveCheck("handed", key, value); }
 
 // ---------- '이번 레이드' 퀘스트 고르기 (2026-11-28 사용자, 서버 raid_pick.py. 옛 이름 '이번 판') ----------
-// 홈 '할 일'·지도 서랍에서 고른 퀘스트만 지도 핀·준비물에 보임. 아무것도 안 고르면 지금과 같음.
+// 홈 '할 일'에서 고른 퀘스트만 지도 핀·준비물에 보임. 아무것도 안 고르면 지금과 같음.
 // quests 는 고른 순서 = 지도 번호 순서. 레이드가 끝나면 서버가 비움(cleared = 방금 풀림 안내).
 // 상태는 /api/state 의 pick 으로 2초마다 받고(topbar.js), 바뀌면 'raid-pick-changed' 를 알림
 const raidPick = { quests: [], show_all: false, cleared: false };
@@ -987,7 +987,7 @@ function saveRaidPick(body) {
     }
   });
 }
-// '이번 레이드' 고르기 네모 칸 (홈 줄·지도 서랍 줄 맨 앞). 2026-12-05 사용자: 글씨 버튼 → 작은 네모
+// '이번 레이드' 고르기 네모 칸 (홈 '할 일' 줄 맨 앞. 지도 서랍에는 없음). 2026-12-05 사용자: 글씨 버튼 → 작은 네모
 // (해낸 목표 체크는 동그라미라 모양으로 구분). 고른 퀘스트는 홈 맨 위 '이번 레이드' 칸에 모임
 function pickButton(questId) {
   const on = isPicked(questId);
