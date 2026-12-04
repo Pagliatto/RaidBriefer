@@ -1013,7 +1013,7 @@ body.map-mode .scroll-buttons { display: none; }
   border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text-faint); font-size: 13px;
 }
 .layer-toggle .layer-mark { width: 16px; text-align: center; }
-.layer-toggle .layer-state { margin-left: auto; font-size: 10px; font-weight: 700; }
+.layer-toggle .layer-state { margin-left: auto; display: inline-grid; place-items: center; }
 .layer-toggle.on { color: var(--text); border-color: #44474d; background: var(--surface-2); }
 .layer-toggle.on .layer-state { color: var(--ok); }
 

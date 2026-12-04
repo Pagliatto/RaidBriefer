@@ -3487,7 +3487,10 @@ function renderLayerDrawer() {
     const count = layerCount(key);
     const name = el("span", "layer-name", info.label);
     if (count !== null) name.append(el("small", "layer-count", ` ${count}`));
-    btn.append(mark, name, el("span", "layer-state", on ? t("map.layerOn") : t("map.layerOff")));
+    // 켜짐/꺼짐 상태는 다른 숨기기 버튼과 같은 눈 아이콘으로 (뜬 눈 = 지도에 보임)
+    const state = el("span", "layer-state");
+    state.innerHTML = iconSvg(on ? "eye" : "eye-off", 16);
+    btn.append(mark, name, state);
     btn.addEventListener("click", () => setLayer(key, !layerOn(key)));
     list.append(btn);
   });

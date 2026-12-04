@@ -277,8 +277,6 @@
     "guideEntry": "터미널 입장 준비 보기",
     "guideSource": "출처: 공식 위키 · 확인 {checked}",
     "guideFocus": "지도에서 단계 위치 보기 · 다시 누르면 강조 해제",
-    "layerOn": "켜짐",
-    "layerOff": "꺼짐",
     "loadFailed": "지도 정보를 불러오지 못했어요. {error}",
     "noImage": "이 맵은 아직 지도 그림이 없어요. 오른쪽 퀘스트 목록을 봐 주세요.",
     "imageFailed": "지도 그림을 받지 못했어요. 인터넷 연결을 확인해 주세요.",

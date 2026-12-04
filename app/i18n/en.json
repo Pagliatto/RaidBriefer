@@ -277,8 +277,6 @@
     "guideEntry": "View Terminal entry preparation",
     "guideSource": "Source: official wiki · Checked {checked}",
     "guideFocus": "Show step locations on the map · Click again to clear highlight",
-    "layerOn": "ON",
-    "layerOff": "OFF",
     "loadFailed": "Couldn't load map data. {error}",
     "noImage": "There's no map image for this map yet. Please use the quest list on the right.",
     "imageFailed": "Couldn't download the map image. Check your internet connection.",
