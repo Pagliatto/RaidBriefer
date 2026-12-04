@@ -400,5 +400,22 @@
       "With several game log folders (for example a copied backup), the current game folder is picked more reliably, so finished quests no longer show up late",
       "After an update, the What's new window leads with the latest big update. Fixed Collector's minimum level to 40"
     ]
+  },
+  "2.1.0": {
+    "date": "2026-12-05",
+    "ko": [
+      "스토리 챕터마다 눈 버튼: 끄면 그 챕터가 지도 핀·준비물·홈 개수에서 빠져요. 퀘스트 숨기기와 지도 '표시' 칸도 같은 눈 아이콘이에요",
+      "홈 할 일: 줄 앞 네모로 고른 퀘스트가 맨 위 '이번 레이드' 칸에 모여요. '바로 출발'은 '챙길 것 없음'으로 바뀌고 줄마다 다음 목표가 보여요",
+      "필요템 칸을 키우고 개수를 그림 밖 배지로 옮겨 무슨 아이템인지 잘 보여요. 지도 서랍·필요템 접기가 부드럽게 움직여요",
+      "퀴니가 탭 끝, 빈 목록, 오류 안내, 새 소식 창에 함께해요",
+      "설정 창: 폴더 모양 탭과 '정보·신고' 탭(신고 버튼 4개). 업데이트 기록은 지금 버전만 펼쳐요"
+    ],
+    "en": [
+      "Eye button on each story chapter: turning one off removes it from map pins, items to bring and Home counts. Hiding quests and the map Layers list use the same eye icon",
+      "Home to-do: tick the box at the start of a quest row to gather it in a This raid tray at the top. Just go is now Nothing to bring, and each row shows the next objective",
+      "Needed item boxes are bigger and the count is a badge outside the picture, so you can tell what the item is. The map drawer and needed items fold smoothly",
+      "Quinni now shows up at the end of each tab, in empty lists, error messages and the What's new window",
+      "Settings: folder-style tabs and an About · Report tab with four report buttons. Update history opens only the current version"
+    ]
   }
 }
