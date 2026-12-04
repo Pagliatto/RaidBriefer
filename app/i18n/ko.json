@@ -188,6 +188,8 @@
     "next": "다음: {title}",
     "choice": "갈림길: {title}",
     "chapterDone": "✓ 챕터 완료",
+    "chapterOffHint": "이 챕터 끄기 (지도·홈 할 일에서 빠짐, 다시 켤 때까지 유지)",
+    "chapterOnHint": "이 챕터 다시 켜기",
     "requirement": "조건: {text} · ",
     "library": "도서관에서 보기",
     "wiki": "위키에서 보기",

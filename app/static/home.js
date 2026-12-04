@@ -28,7 +28,7 @@ function storyNext(includeNotStarted = false) {
         maps: step.map_names && step.map_names.length ? step.map_names : (it.sec.map_names || []),
       })));
     return {
-      ch, done: required.filter(isStepDone).length, total: required.length, next, section,
+      ch, off: isChapterOff(ch), done: required.filter(isStepDone).length, total: required.length, next, section,
       pending: next ? null : pending,
       maps: [...new Set(mapSteps.flatMap((entry) => entry.maps))],
       mapSteps,
@@ -50,7 +50,7 @@ function collectByMap() {
       if (!NOT_A_MAP.includes(m) && !questDoneOnMap(q, m)) slot(m).quests.push(q);
     }));
   }
-  storyNext().forEach((s) => s.maps.forEach((m) => {
+  storyNext().filter((s) => !s.off).forEach((s) => s.maps.forEach((m) => {  // 끈 챕터는 맵 카드·'할 일'에서 뺌
     const entry = s.mapSteps.find((candidate) => candidate.maps.includes(m));
     slot(m).stories.push({ ...s, next: entry.step });
   }));
@@ -399,6 +399,8 @@ function renderHomeStory(list) {
   if (!active.length) box.append(el("p", "home-none", t(list.length ? "home.noActiveStory" : "home.noStory")));
   active.forEach((s) => {
     // 진행도 없이 이름 + 다음 할 일 + 맵만 짧게
+    // 카드 = 누르면 스토리 탭인 줄 + 오른쪽 위 눈 버튼 (버튼 안에 버튼을 못 넣어서 한 칸에 나란히)
+    const card = el("div", "home-story-card" + (s.off ? " off" : ""));
     const row = el("button", "home-story-row");
     row.type = "button";
     row.title = t("home.storyRowHint");
@@ -412,7 +414,8 @@ function renderHomeStory(list) {
     }
     row.append(next);
     row.addEventListener("click", () => openStoryChapter(s.ch.id));
-    box.append(row);
+    card.append(row, chapterEyeButton(s.ch));
+    box.append(card);
   });
   if (notStarted > 0 || done > 0) {
     const key = notStarted > 0 && done > 0 ? "home.storyRest" : notStarted > 0 ? "home.storyNotStarted" : "home.storyFinished";
@@ -449,7 +452,7 @@ function neededItems() {
       if (p.kind === "제출" && !state.handed[handedKey(q, p)]) add(p, { type: "quest", id: q.id, name: q.name });
     }));
   }
-  storyNext().forEach((s) => (s.section ? visiblePrep(s.section) : []).forEach((p) => {
+  storyNext().filter((s) => !s.off).forEach((s) => (s.section ? visiblePrep(s.section) : []).forEach((p) => {  // 끈 챕터 몫은 안 모음
     // 퀘스트 아이템(진행하며 그 자리에서 줍는 물건)은 모아 올 전리품이 아니라서 뺌
     if (p.kind === "제출" && !p.quest_item) add(p, { type: "story", id: s.ch.id, name: s.ch.name });
   }));

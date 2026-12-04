@@ -1205,6 +1205,7 @@ function storyPinSteps(m = mapUI.current) {
   const covered = new Set((currentGuide()?.steps || []).map((step) => step.story_step).filter(Boolean));
   const out = [];
   for (const ch of story.data.chapters || []) {
+    if (isChapterOff(ch)) continue;  // 끈 챕터 (눈 버튼, 2026-12-04): 핀·서랍 스토리 칸 모두 빠짐
     const { items } = visibleItems(ch);
     let first = true;
     const unfinished = items.filter((it) => it.type === "section" && !isSectionDone(it));
@@ -2530,7 +2531,7 @@ function renderDrawerGuide(list, m) {
   if (!data) {
     // 입장 시점/장비는 로그로 알 수 없음: The Ticket 진행 중이면 준비 안내를 제공한다.
     const ch = typeof story !== "undefined" && story.data?.chapters.find((ch) => ch.id === "the-ticket");
-    if (m.key !== "shoreline" || !mapGuide.prep?.steps?.length || !ch || !isChapterStarted(ch) || isChapterDone(ch.id)) return 0;
+    if (m.key !== "shoreline" || !mapGuide.prep?.steps?.length || !ch || !isChapterStarted(ch) || isChapterDone(ch.id) || isChapterOff(ch)) return 0;
     const row = el("li", "drawer-guide");
     row.append(guidePrepDetails(mapGuide.prep, t("map.guideEntry"), "guide/shoreline/prep"));
     list.append(row);

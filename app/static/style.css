@@ -396,6 +396,21 @@ main { flex: 1; padding: 16px 20px; }
   text-align: left;
 }
 .home-story-row:hover { border-color: var(--text-faint); }
+/* 스토리 챕터 켜기/끄기 눈 버튼 (2026-12-04): 홈 카드 오른쪽 위·스토리 탭 챕터 머리 끝 */
+.home-story-card { position: relative; display: grid; min-width: 0; }
+.home-story-card > .home-story-row { padding-right: 40px; }
+.home-story-card > .chapter-eye { position: absolute; top: 4px; right: 4px; }
+.chapter-eye {
+  flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: 1px solid transparent; border-radius: 5px; background: none; color: var(--text-dim); cursor: pointer;
+}
+.chapter-eye:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-2); }
+.chapter-eye.off { color: var(--text-faint); }
+/* 끈 챕터: 없애지 않고 회색으로 '꺼진 느낌'만 (눈 버튼은 또렷하게 남겨 다시 켤 수 있게) */
+.home-story-card.off > .home-story-row,
+.chapter.off > summary .chapter-top > :not(.chapter-eye),
+.chapter.off > summary .chapter-next { opacity: 0.45; filter: grayscale(1); }
+.chapter.off { border-style: dashed; }
 .home-story-name { font-size: 14px; font-weight: 600; }
 .home-story-next {
   display: flex;

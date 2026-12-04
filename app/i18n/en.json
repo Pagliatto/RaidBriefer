@@ -188,6 +188,8 @@
     "next": "Next: {title}",
     "choice": "Decision: {title}",
     "chapterDone": "✓ Chapter complete",
+    "chapterOffHint": "Turn off this chapter (hidden from the map and home to-do until you turn it back on)",
+    "chapterOnHint": "Turn this chapter back on",
     "requirement": "Requires: {text} · ",
     "library": "EFT Library (Korean)",
     "wiki": "Open on the wiki",
