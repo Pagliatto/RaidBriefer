@@ -67,10 +67,10 @@
           <div class="alerts-report">
             <p class="alerts-help" id="alerts-help" hidden>{{ t('alerts.reportHelp') }}</p>
             <div class="settings-actions alerts-actions">
-              <button type="button" class="primary" id="alerts-discord">{{ t('alerts.discord') }}</button>
-              <button type="button" id="alerts-github">{{ t('alerts.github') }}</button>
-              <button type="button" id="alerts-copy">{{ t('alerts.copy') }}</button>
-              <button type="button" id="alerts-file">{{ t('alerts.openFile') }}</button>
+              <button type="button" class="primary" id="alerts-discord" data-report="discord">{{ t('alerts.discord') }}</button>
+              <button type="button" id="alerts-github" data-report="github">{{ t('alerts.github') }}</button>
+              <button type="button" id="alerts-copy" data-report="copy">{{ t('alerts.copy') }}</button>
+              <button type="button" id="alerts-file" data-report="file">{{ t('alerts.openFile') }}</button>
             </div>
             <p class="alerts-note">{{ t('alerts.noLogFiles') }}</p>
           </div>
@@ -364,13 +364,15 @@
       <button class="settings-close" aria-label="{{ t('settings.close') }}" title="{{ t('settings.close') }}"><span data-icon="x"></span></button>
     </form>
 
-    <!-- 설정 탭: 일반 / 기록 관리 / 정보 (settings.js) -->
+    <!-- 설정 탭: 일반 / 기록 관리 / 정보·신고 (settings.js), 폴더 모양 -->
     <div class="settings-tabs" role="tablist">
-      <button type="button" class="chip settings-tab active" data-stab="general">{{ t('settings.tabGeneral') }}</button>
-      <button type="button" class="chip settings-tab" data-stab="records">{{ t('settings.tabRecords') }}</button>
-      <button type="button" class="chip settings-tab" data-stab="about">{{ t('settings.tabAbout') }}</button>
+      <button type="button" class="settings-tab active" data-stab="general">{{ t('settings.tabGeneral') }}</button>
+      <button type="button" class="settings-tab" data-stab="records">{{ t('settings.tabRecords') }}</button>
+      <button type="button" class="settings-tab" data-stab="about">{{ t('settings.tabAbout') }}</button>
     </div>
 
+    <!-- 제목·탭은 고정, 이 안만 스크롤 -->
+    <div class="settings-body">
     <section class="settings-item" data-stab="general">
       <h3>{{ t('settings.langTitle') }}</h3>
       <p class="settings-help">{{ t('settings.langHelp') }}</p>
@@ -450,18 +452,16 @@
       <p class="settings-result" id="update-check-result" role="status"></p>
     </section>
 
-    <section class="settings-item" data-stab="about" hidden>
-      <h3>{{ t('settings.historyTitle') }}</h3>
-      <p class="settings-help">{{ t('settings.historyHelp') }}</p>
-      <div class="update-history" id="update-history"></div>
-      <a class="settings-link update-history-more" href="https://github.com/QuinniLab/RaidBriefer/releases" target="_blank" rel="noopener">{{ t('settings.historyGithub') }}</a>
-    </section>
-
+    <!-- 문제 신고: 알림함과 같은 버튼 4개 (동작은 alerts.js data-report) -->
     <section class="settings-item" data-stab="about" hidden>
       <h3>{{ t('settings.reportTitle') }}</h3>
-      <p class="settings-help">{{ t('settings.reportHelp')|safe }}</p>
+      <p class="settings-help">{{ t('settings.reportHelp') }}</p>
+      <p class="settings-warn">{{ t('alerts.noLogFiles') }}</p>
       <div class="settings-actions">
-        <a class="settings-link" href="https://github.com/QuinniLab/RaidBriefer/issues/new/choose" target="_blank" rel="noopener">{{ t('settings.reportOpen') }}</a>
+        <button type="button" class="primary" data-report="discord">{{ t('settings.reportDiscord') }}</button>
+        <button type="button" data-report="github">{{ t('settings.reportGithub') }}</button>
+        <button type="button" data-report="copy">{{ t('alerts.copy') }}</button>
+        <button type="button" data-report="file">{{ t('settings.reportFile') }}</button>
       </div>
     </section>
 
@@ -469,6 +469,15 @@
       <h3>{{ t('settings.runningTitle') }}</h3>
       <p class="settings-help">{{ t('settings.runningHelp')|safe }}</p>
     </section>
+
+    <!-- 업데이트 기록은 길어질 수 있어 맨 아래 (신고 버튼이 밀려나지 않게) -->
+    <section class="settings-item" data-stab="about" hidden>
+      <h3>{{ t('settings.historyTitle') }}</h3>
+      <p class="settings-help">{{ t('settings.historyHelp') }}</p>
+      <div class="update-history" id="update-history"></div>
+      <a class="settings-link update-history-more" href="https://github.com/QuinniLab/RaidBriefer/releases" target="_blank" rel="noopener">{{ t('settings.historyGithub') }}</a>
+    </section>
+    </div>
 
   </dialog>
 

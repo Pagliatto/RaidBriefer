@@ -175,7 +175,7 @@ const alertsBox = (() => {
   });
   window.addEventListener("resize", () => { if (!popup.hidden) positionPopup(); });
 
-  // ---------- 신고 버튼 3개: 링크 열기·복사만 (자동으로 보내는 것 없음) ----------
+  // ---------- 신고 버튼 4개: 링크 열기·복사·폴더 열기만 (자동으로 보내는 것 없음) ----------
   // 버전·코드만 넣는다. 로그 내용·계정·닉네임·폴더 경로는 넣지 않음 (게임 로그에 로그인 정보가 있음)
   async function reportInfo() {
     try {
@@ -199,9 +199,7 @@ const alertsBox = (() => {
     link.remove();
   }
 
-  get("alerts-discord").addEventListener("click", () => openExternal(REPORT_DISCORD));
-
-  get("alerts-github").addEventListener("click", async () => {
+  async function openGithub() {
     const info = await reportInfo();
     const codes = allCodes();
     const params = new URLSearchParams({ template: "bug_report.yml", title: `[Bug] ${codes.join(" ")}`.trim() }); // i18n-ok 이슈 제목 머리말 (양식과 같음)
@@ -212,7 +210,7 @@ const alertsBox = (() => {
     if (GITHUB_MODES[info.game_mode]) params.set("game_mode", GITHUB_MODES[info.game_mode]); // 모르면 비워 두고 사용자가 고름
     params.set("language", document.documentElement.lang === "ko" ? "한국어" : "English"); // i18n-ok 양식 선택지 이름
     openExternal(`${REPORT_GITHUB}?${params}`);
-  });
+  }
 
   async function copyText(text) {
     try {
@@ -234,9 +232,7 @@ const alertsBox = (() => {
     }
   }
 
-  const copyButton = get("alerts-copy");
-  let copyTimer = null;
-  copyButton.addEventListener("click", async () => {
+  async function copyReport(flash) {
     const info = await reportInfo();
     const text = t("alerts.reportTemplate", {
       version: info.version || t("alerts.unknown"),
@@ -246,16 +242,11 @@ const alertsBox = (() => {
       mode: GITHUB_MODES[info.game_mode] ? t(`report.mode_${info.game_mode}`) : t("alerts.unknown"),
       recent: typeof info.recent === "string" ? info.recent.trim() : t("alerts.unknown"),
     });
-    const ok = await copyText(text);
-    copyButton.textContent = t(ok ? "alerts.copied" : "alerts.copyFailed");
-    clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => { copyButton.textContent = t("alerts.copy"); }, 2000);
-  });
+    flash(t(await copyText(text) ? "alerts.copied" : "alerts.copyFailed"));
+  }
 
   // [파일 위치 열기]: 탐색기에서 report.txt 를 골라 둔 채로 (끌어다 올리기 쉽게)
-  const fileButton = get("alerts-file");
-  let fileTimer = null;
-  fileButton.addEventListener("click", async () => {
+  async function openReportFolder(flash) {
     let ok = false;
     try {
       const res = await fetch("/api/report/open-folder", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
@@ -263,10 +254,20 @@ const alertsBox = (() => {
     } catch (error) {
       ok = false;
     }
-    if (ok) return;
-    fileButton.textContent = t("alerts.openFailed");
-    clearTimeout(fileTimer);
-    fileTimer = setTimeout(() => { fileButton.textContent = t("alerts.openFile"); }, 2000);
+    if (!ok) flash(t("alerts.openFailed"));
+  }
+
+  // 알림함과 설정 '정보·신고' 탭의 신고 버튼은 같은 동작 (data-report). 결과 글자는 누른 버튼에 2초 동안
+  const reportActions = { discord: () => openExternal(REPORT_DISCORD), github: openGithub, copy: copyReport, file: openReportFolder };
+  document.querySelectorAll("[data-report]").forEach((btn) => {
+    const label = btn.textContent;
+    let timer = null;
+    const flash = (text) => {
+      btn.textContent = text;
+      clearTimeout(timer);
+      timer = setTimeout(() => { btn.textContent = label; }, 2000);
+    };
+    btn.addEventListener("click", () => reportActions[btn.dataset.report](flash));
   });
 
   return { draw, codes: allCodes };
