@@ -699,5 +699,13 @@
   "start": {
     "noWriteTitle": "RaidBriefer can't start",
     "noWrite": "RaidBriefer can't save its records (settings, quest progress) in this folder:\n{folder}\n\nThis happens in protected places such as Program Files, or when running from inside the zip. Move the RaidBriefer folder to your Desktop or Documents and run it again."
+  },
+  "quinni": {
+    "home": "All set! Once you load into a raid, I'll have the map ready.",
+    "quests": "That's the whole list. One at a time!",
+    "story": "Take the story at your own pace.",
+    "hideout": "Let's grow the hideout bit by bit!",
+    "aboutTitle": "Quinni",
+    "aboutBody": "QuinniLab's character. The character art is not covered by the MIT license."
   }
 }

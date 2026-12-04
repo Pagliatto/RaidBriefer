@@ -2077,7 +2077,7 @@ button.home-map, button.home-story-row, button.choice-option, button.prep-item, 
 .home-raid-mark .home-ripple.second { transform: scale(1.9); opacity: .65; animation-delay: -1.6s; }
 .footer { display: grid; }
 #data-footer > span { grid-area: 1 / 1; min-width: 0; }
-#data-footer.data-is-updating > #footer { visibility: hidden; }
+#data-footer.data-is-updating > .footer-text { visibility: hidden; }
 #data-updating { display: flex; align-items: center; gap: 7px; color: var(--text-dim); }
 .data-update-arc {
   flex: none; width: 12px; height: 12px; border: 1.5px solid transparent;
@@ -2830,3 +2830,47 @@ button.goal-check:hover { border-color: var(--ok); }
   transition: opacity 0.3s;
 }
 .mode-toast.hide { opacity: 0; }
+
+/* ---------- 퀴니 (QuinniLab 캐릭터, 그림 app/static/quinni/) ----------
+   탭마다 하나: 목록 맨 끝(내용을 가리지 않게). 빈 목록·오류 안내에는 퀴니 + 말풍선.
+   레이드 중 지도 위에는 넣지 않음 (지도가 주인공). 그림은 화면 크기의 두 배(세로 360px) */
+.quinni-img { display: block; flex: none; width: auto; user-select: none; pointer-events: none; }
+.quinni-bubble {
+  position: relative; max-width: 360px; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2);
+  color: var(--text-dim); font-size: 14px; line-height: 1.5; text-align: left; overflow-wrap: anywhere;
+}
+/* 말풍선 꼬리: 왼쪽의 퀴니를 가리킴 */
+.quinni-bubble::before {
+  content: ""; position: absolute; left: -6px; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+  border-left: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  background: var(--surface-2); transform: rotate(45deg);
+}
+/* 목록 끝 퀴니 */
+.quinni-end { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 24px 0 8px; }
+.quinni-end .quinni-img { height: 120px; }
+/* 빈 목록 퀴니가 이미 보이면 목록 끝 퀴니는 숨김 (한 화면에 하나) */
+.panel:has(.quinni-note) .quinni-end, .map-drawer:has(.quinni-note) .quinni-drawer { display: none; }
+/* 지도 서랍 끝: 작게, 그림만 */
+.quinni-drawer { margin: 16px 0 12px; }
+.quinni-drawer .quinni-img { height: 90px; opacity: .9; }
+/* 빈 목록·오류 안내 */
+.empty.quinni-note { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 24px 12px; list-style: none; }
+.quinni-note .quinni-img { height: 130px; }
+.drawer-list > .empty.quinni-note { flex-direction: column; gap: 10px; padding: 16px 12px; }
+.drawer-list > .quinni-note .quinni-img { height: 100px; }
+.drawer-list > .quinni-note .quinni-bubble::before { left: 50%; top: -6px; margin: 0 0 0 -5px; transform: rotate(135deg); }
+.quinni-oops .quinni-bubble { border-color: var(--bad); color: var(--bad); background: var(--bad-bg); }
+.quinni-oops .quinni-bubble::before { border-color: var(--bad); background: var(--bad-bg); }
+/* 새 소식 창: 버튼 줄 왼쪽에 손 흔드는(확성기) 퀴니 */
+.whats-new .settings-actions { align-items: flex-end; }
+.quinni-news { height: 96px; margin-right: auto; }
+/* 설정 '정보' 맨 위: 얼굴 + 한 줄 */
+.quinni-about { display: flex; align-items: center; gap: 12px; }
+.quinni-about[hidden] { display: none; }
+.quinni-about .quinni-img { height: 56px; }
+.quinni-about p { margin: 2px 0 0; }
+/* 홈 꼬리말 옆 작은 얼굴 (홈 탭일 때만) */
+.footer-text { display: flex; align-items: center; gap: 8px; }
+.quinni-footer { height: 22px; display: none; }
+body:has(#tab-home:not([hidden])) .quinni-footer { display: block; }

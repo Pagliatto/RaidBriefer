@@ -699,5 +699,13 @@
   "start": {
     "noWriteTitle": "RaidBriefer 를 시작할 수 없어요",
     "noWrite": "이 폴더에는 기록(설정·퀘스트 진행)을 저장할 수 없어요:\n{folder}\n\nProgram Files 처럼 쓰기가 막힌 곳이나 압축 파일 안에서 실행하면 이렇게 돼요. RaidBriefer 폴더를 바탕화면이나 문서 폴더로 옮긴 뒤 다시 실행해 주세요."
+  },
+  "quinni": {
+    "home": "준비 끝! 레이드에 들어가면 지도는 내가 펼쳐 둘게.",
+    "quests": "여기까지가 전부야. 하나씩 해치우자!",
+    "story": "이야기는 천천히 따라가도 괜찮아.",
+    "hideout": "은신처는 조금씩 키워 가자!",
+    "aboutTitle": "퀴니",
+    "aboutBody": "QuinniLab 의 캐릭터예요. 캐릭터 그림은 MIT 라이선스에 포함되지 않아요."
   }
 }
