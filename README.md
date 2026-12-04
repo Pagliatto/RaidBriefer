@@ -65,13 +65,13 @@
 - Terminal: entry preparation and steps, key, electrical panel, toolset and explosive spots, Black Division spawns with head counts, the boss location
 
 **Home · Quests**
-- Home: what to collect, where to go (tasks per map), what to bring for each task on the selected map (bring all / gear up / just go), boss spawn chances. Pick quests for this raid and the map shows only those
+- Home: what to collect, where to go (tasks per map), what to bring for each task on the selected map (bring all / gear up / nothing to bring), boss spawn chances. Gather quests in the This raid tray at the top and the map shows only those
 - Quests: accepted and completed quests are picked up from the game log automatically; filter by map tag; search by name, trader, objective or item; wiki link beside each name
 - Prestige is detected and progress starts fresh
 
 **Hideout · Storyline**
 - Hideout: items and requirements for each station's next level, with a badge once it can be built. Check off what you've collected
-- Storyline (main quests): check off steps; the remaining places of a chapter are shown on the map
+- Storyline (main quests): check off steps; the remaining places of a chapter are shown on the map. Turn a chapter off with its eye button while you skip it
 - Ending paths: The Ticket flowchart shows where you are and the next fork
 
 **More**
