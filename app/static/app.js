@@ -652,9 +652,13 @@ function renderQuest(q, list = state.list) {
   // 진행 중 / 숨김 목록에서는 "안 할 퀘스트" 숨기기·다시 보기 버튼
   if (list === "in_progress" || list === "hidden") {
     const hidden = !!state.hidden[q.id];
-    const btn = el("button", "hide-btn", hidden ? t("quest.show") : t("quest.hide"));
+    // 글씨 대신 눈 버튼 (2026-12-04 사용자: 스토리 챕터 눈 버튼과 통일). 숨긴 퀘스트는 감은 눈
+    const btn = el("button", "hide-btn eye-btn" + (hidden ? " off" : ""));
     btn.type = "button";
+    btn.setAttribute("aria-pressed", String(hidden));
     btn.title = hidden ? t("quest.showHint") : t("quest.hideHint");
+    btn.setAttribute("aria-label", btn.title);
+    btn.append(icon(hidden ? "eye-off" : "eye", 16));
     btn.addEventListener("click", () => toggleHidden(q.id, !hidden));
     // 맵 칸 사이에 두면 맵이 많을 때(예: 타르코프의 저격수) 밀려서 맵 칸처럼 보임 → 카드 오른쪽 위에 고정
     li.classList.add("has-hide");

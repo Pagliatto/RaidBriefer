@@ -57,10 +57,10 @@ function isChapterDone(chapterId) {
 function chapterOffKey(ch) { return `${ch.id}~off`; }
 function isChapterOff(ch) { return story.pos[chapterOffKey(ch)] === "off"; }
 
-// 눈 버튼 하나 (홈 '진행 중인 스토리' 카드·스토리 탭 챕터 머리에 같이 씀)
+// 눈 버튼 하나 (홈 '진행 중인 스토리' 카드·스토리 탭 챕터 머리에 같이 씀, 모양은 퀘스트 숨기기와 같은 .eye-btn)
 function chapterEyeButton(ch) {
   const off = isChapterOff(ch);
-  const button = el("button", "chapter-eye" + (off ? " off" : ""));
+  const button = el("button", "eye-btn" + (off ? " off" : ""));
   button.type = "button";
   button.setAttribute("aria-pressed", String(off));
   button.title = t(off ? "story.chapterOnHint" : "story.chapterOffHint");

@@ -133,8 +133,6 @@
     "addedHint": "You added this quest in the first-time setup. It updates automatically once the game logs record it as completed or failed.",
     "inferred": "Inferred",
     "inferredHint": "No completion record in the logs, but you accepted '{from}', so this quest must already be done.",
-    "show": "Show again",
-    "hide": "Hide",
     "showHint": "Show it in the active list again",
     "hideHint": "Hide as a quest you won't do (also removed from Home)",
     "optional": " (optional)",
