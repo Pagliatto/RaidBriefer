@@ -2884,11 +2884,45 @@ function foldDrawerSections(list) {
       button.append(" " + button.dataset.label);
       li.replaceChildren(button);
       li.classList.toggle("folded", !open);
-      button.addEventListener("click", () => setDrawerFold(li.dataset.fold, isFolded(li.dataset.fold)));
+      button.addEventListener("click", () => animateDrawerFold(li.dataset.fold, isFolded(li.dataset.fold)));
     } else if (key) {
       li.dataset.foldIn = key;
       li.classList.toggle("drawer-folded", isFolded(key));
     }
+  });
+}
+
+// 서랍 칸 접기·펼치기를 부드럽게 (버튼을 누를 때만. 핀으로 찾아갈 때 펼치기는 바로).
+// 줄마다 높이·위아래 여백을 0 ↔ 원래 값으로 움직이고, 끝나면 효과를 지워 CSS 상태만 남김
+function animateDrawerFold(key, open) {
+  const list = document.getElementById("drawer-list");
+  const rows = () => [...list.querySelectorAll(`:scope > li[data-fold-in="${key}"]`)];
+  rows().forEach((li) => li.getAnimations?.().forEach((animation) => animation.cancel()));
+  if (reducedMotion() || document.hidden || !list.animate) { setDrawerFold(key, open); return; }
+  const SIDES = ["paddingTop", "paddingBottom", "marginTop", "marginBottom", "borderTopWidth", "borderBottomWidth"];
+  const shape = (li) => {
+    const cs = getComputedStyle(li);
+    const full = { maxHeight: `${li.getBoundingClientRect().height}px`, opacity: 1 };
+    const none = { maxHeight: "0px", opacity: 0 };
+    SIDES.forEach((side) => { full[side] = cs[side]; none[side] = "0px"; });
+    return [none, full];
+  };
+  const play = (li, frames, done) => {
+    li.style.overflow = "hidden";
+    const animation = li.animate(frames, { duration: 200, easing: "ease-out" });
+    animation.onfinish = () => { li.style.overflow = ""; done?.(); };
+    animation.oncancel = () => { li.style.overflow = ""; };
+  };
+  if (open) {
+    setDrawerFold(key, true);
+    rows().forEach((li) => play(li, shape(li)));
+    return;
+  }
+  const shapes = rows().map((li) => [li, shape(li)]); // 접기 전 높이를 재 둠
+  setDrawerFold(key, false);
+  shapes.forEach(([li, [none, full]]) => {
+    li.classList.remove("drawer-folded"); // 움직이는 동안만 보이게 두고, 끝나면 다시 접음
+    play(li, [full, none], () => { if (isFolded(key)) li.classList.add("drawer-folded"); });
   });
 }
 
