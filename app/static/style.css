@@ -2849,17 +2849,17 @@ button.goal-check:hover { border-color: var(--ok); }
 }
 /* 목록 끝 퀴니: 글처럼 왼쪽에 붙여 내용 바로 아래에 (넓은 창에서 한가운데 떠 보이지 않게) */
 .quinni-end { display: flex; align-items: center; gap: 12px; margin: 16px 0 4px 8px; }
-.quinni-end .quinni-img { height: 96px; }
+.quinni-end .quinni-img { height: 120px; }
 /* 빈 목록 퀴니가 이미 보이면 목록 끝 퀴니는 숨김 (한 화면에 하나) */
 .panel:has(.quinni-note) .quinni-end, .map-drawer:has(.quinni-note) .quinni-drawer { display: none; }
 /* 지도 서랍 끝: 작게, 그림만 (서랍 안 가운데) */
 .quinni-drawer { justify-content: center; margin: 12px 0; }
-.quinni-drawer .quinni-img { height: 80px; opacity: .9; }
+.quinni-drawer .quinni-img { height: 90px; opacity: .9; }
 /* 빈 목록·오류 안내: 목록 자리 맨 위 왼쪽에 (안내 글이 말풍선) */
 .empty.quinni-note { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 16px 8px; list-style: none; }
-.quinni-note .quinni-img { height: 110px; }
+.quinni-note .quinni-img { height: 130px; }
 .drawer-list > .empty.quinni-note { flex-direction: column; align-items: center; gap: 10px; padding: 16px 12px; }
-.drawer-list > .quinni-note .quinni-img { height: 90px; }
+.drawer-list > .quinni-note .quinni-img { height: 100px; }
 .drawer-list > .quinni-note .quinni-bubble::before { left: 50%; top: -6px; margin: 0 0 0 -5px; transform: rotate(135deg); }
 .quinni-oops .quinni-bubble { border-color: var(--bad); color: var(--bad); background: var(--bad-bg); }
 .quinni-oops .quinni-bubble::before { border-color: var(--bad); background: var(--bad-bg); }
@@ -2869,7 +2869,7 @@ button.goal-check:hover { border-color: var(--ok); }
 /* 설정 '정보' 맨 위: 얼굴 + 한 줄 */
 .quinni-about { display: flex; align-items: center; gap: 12px; }
 .quinni-about[hidden] { display: none; }
-.quinni-about .quinni-img { height: 44px; }
+.quinni-about .quinni-img { height: 56px; }
 .quinni-about small { display: block; color: var(--text-faint); font-size: 12px; }
 /* 홈 꼬리말 옆 작은 얼굴 (홈 탭일 때만) */
 .footer-text { display: flex; align-items: center; gap: 8px; }
