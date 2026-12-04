@@ -853,7 +853,7 @@ body.map-mode .scroll-buttons { display: none; }
 .map-drawer {
   flex: none; width: 340px; overflow-y: auto;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
-  /* 서랍 폭은 즉시 변경하고 내용만 공통 함수로 페이드한다. */
+  /* 버튼으로 열고 닫을 때는 map.js animatePaneWidth 가 폭을 부드럽게 바꾸고, 내용은 공통 함수로 페이드한다. */
 }
 .map-layout.drawer-closed .map-drawer { width: 0; opacity: 0; border-width: 0; }
 /* 출처: 따로 줄을 차지하지 않게 지도 오른쪽 아래에 작게 */
@@ -1003,7 +1003,7 @@ body.map-mode .scroll-buttons { display: none; }
 .layer-drawer {
   flex: none; width: 150px; overflow-y: auto;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
-  /* 서랍 폭은 즉시 변경하고 내용만 공통 함수로 페이드한다. */
+  /* 버튼으로 열고 닫을 때는 map.js animatePaneWidth 가 폭을 부드럽게 바꾸고, 내용은 공통 함수로 페이드한다. */
 }
 .map-layout.layers-closed .layer-drawer { width: 0; opacity: 0; border-width: 0; }
 .layer-title { padding: 8px 10px 4px; font-size: 12px; font-weight: 700; color: var(--text-faint); white-space: nowrap; }

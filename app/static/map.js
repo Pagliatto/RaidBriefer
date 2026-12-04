@@ -3127,6 +3127,31 @@ function highlightDrawer(n, flash = false) {
   }
 }
 
+// 서랍(할 일·표시) 전체 열고 닫기를 폭 변화로 부드럽게 (버튼을 누를 때만. 핀으로 여는 것 등은 바로).
+// 움직이는 동안 안쪽 목록은 다 열린 폭으로 고정해 글자가 좁은 폭에서 줄바꿈되며 출렁이지 않게 함.
+// 지도 크기는 지도 칸의 ResizeObserver 가 매 화면 맞춤. 끝나면 효과를 지워 CSS 상태만 남김
+function animatePaneWidth(pane, apply) {
+  pane.getAnimations?.().forEach((animation) => animation.cancel());
+  const PROPS = ["width", "opacity", "borderLeftWidth", "borderRightWidth", "borderTopWidth", "borderBottomWidth"];
+  const snap = () => { const cs = getComputedStyle(pane); return Object.fromEntries(PROPS.map((p) => [p, cs[p]])); };
+  const from = snap();
+  apply();
+  const to = snap();
+  if (from.width === to.width || reducedMotion() || document.hidden || !pane.animate) return;
+  const inner = [...pane.children];
+  const full = Math.max(parseFloat(from.width), parseFloat(to.width)) - 2; // 테두리 1px 씩
+  inner.forEach((child) => { child.style.minWidth = `${full}px`; });
+  pane.style.overflow = "hidden";
+  const animation = pane.animate([from, to], { duration: 200, easing: "ease-out" });
+  // 취소 알림은 늦게 오므로, 연타로 새 움직임이 시작됐으면 그쪽 고정을 지우지 않음
+  const done = () => {
+    if (pane.getAnimations?.().some((other) => other !== animation && other.playState === "running")) return;
+    pane.style.overflow = ""; inner.forEach((child) => { child.style.minWidth = ""; });
+  };
+  animation.onfinish = done;
+  animation.oncancel = done;
+}
+
 function setDrawer(open) {
   if (!open && mapUI.guideRaid?.pending && mapUI.current?.key === "terminal") {
     mapUI.guideRaid.opened = true; // 응답 대기 중 직접 닫아도 이번 판에는 다시 열지 않음
@@ -3139,7 +3164,7 @@ function setDrawer(open) {
   btn.setAttribute("aria-expanded", open);
   const arrow = btn.querySelector(".drawer-arrow");
   if (arrow) arrow.innerHTML = iconSvg(open ? "chevron-right" : "chevron-left", 15);
-  // 폭은 즉시 확정하고 지도 크기를 먼저 맞춘 뒤 서랍 내용만 나타낸다.
+  // 폭은 여기서 확정(버튼으로 누르면 animatePaneWidth 가 그 사이를 부드럽게 이음)하고 지도 크기를 맞춘 뒤 서랍 내용을 나타낸다.
   document.getElementById("map-drawer").inert = !open;
   if (changed && mapUI.leaflet) fitFull(mapUI.leaflet, false);
   const list = document.getElementById("drawer-list");
@@ -3377,7 +3402,9 @@ function updateMeForState(s) {
 
 // ---------- 이벤트 연결 ----------
 document.getElementById("map-select").addEventListener("change", (e) => chooseMap(e.target.value));
-document.getElementById("drawer-toggle").addEventListener("click", () => setDrawer(!mapUI.drawerOpen));
+document.getElementById("drawer-toggle").addEventListener("click", () => {
+  animatePaneWidth(document.getElementById("map-drawer"), () => setDrawer(!mapUI.drawerOpen));
+});
 
 document.addEventListener("tab-shown", (e) => {
   if (mapEditor.active && e.detail !== "map") { showTab("map"); return; }
@@ -3922,7 +3949,9 @@ function updateFloorNav() {
 }
 
 // 왼쪽 서랍 연결
-document.getElementById("layer-toggle-btn").addEventListener("click", () => setLayerDrawer(!mapUI.layerDrawerOpen));
+document.getElementById("layer-toggle-btn").addEventListener("click", () => {
+  animatePaneWidth(document.getElementById("layer-drawer"), () => setLayerDrawer(!mapUI.layerDrawerOpen));
+});
 renderLayerDrawer();
 (() => {
   let open = false;
