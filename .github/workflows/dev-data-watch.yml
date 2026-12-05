@@ -19,6 +19,10 @@ on:
         description: "Send one test card to check the webhook (ignores Preview, changes nothing)"
         type: boolean
         default: false
+      test_mention:
+        description: "With test_card: also mention the role (pings the role once)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write # dev-data-snapshot 가지에 요약본을 올리기 위해
@@ -63,15 +67,19 @@ jobs:
         id: watch
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_DEV_DATA }}
-          # 🔴 가 있을 때 멘션할 역할 번호 (비어 있으면 멘션 없이 카드만)
-          ROLE_ID: ${{ secrets.DISCORD_DEV_DATA_ROLE_ID }}
+          # 🔴 가 있을 때 멘션할 역할 번호 = 디스코드 '📡 관측원 Observer' (게임 감시 도구와 같은 역할).
+          # Secret 이 있으면 Secret, 없으면 저장소 변수(Variables). 비어 있으면 멘션 없이 카드만
+          ROLE_ID: ${{ secrets.GAME_WATCH_ROLE_ID || vars.GAME_WATCH_ROLE_ID }}
+          TEST_MENTION: ${{ github.event_name == 'workflow_dispatch' && inputs.test_mention }}
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
           TEST_CARD: ${{ github.event_name == 'workflow_dispatch' && inputs.test_card }}
         run: |
           set -o pipefail
           # 시험 카드: 웹훅 주소가 맞는지만 봄. dev 데이터를 받지 않고 기준도 그대로 (마지막 줄 changed=false)
           if [ "$TEST_CARD" = "true" ]; then
-            python3 .github/scripts/dev_data_watch.py --test | tee "$RUNNER_TEMP/watch.log"
+            mention=""
+            if [ "$TEST_MENTION" = "true" ]; then mention="--mention"; fi
+            python3 .github/scripts/dev_data_watch.py --test $mention | tee "$RUNNER_TEMP/watch.log"
             tail -n 1 "$RUNNER_TEMP/watch.log" >> "$GITHUB_OUTPUT"
             exit 0
           fi

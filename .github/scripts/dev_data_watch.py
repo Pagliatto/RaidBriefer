@@ -19,7 +19,7 @@ PvE·PvP 두 데이터를 한 번에 비교해서 카드 한 장으로 보낸다
 
 쓰는 법
   python .github/scripts/dev_data_watch.py --snapshot-dir <요약본 폴더> [--dry-run] [--from-dir <폴더>] [--modes pve,regular]
-  python .github/scripts/dev_data_watch.py --test [--dry-run]
+  python .github/scripts/dev_data_watch.py --test [--mention] [--dry-run]
     --snapshot-dir  지난 요약본을 읽고, 끝나면 새 요약본으로 덮어씀 (없는 모드는 새로 만들고 그 모드 알림은 안 보냄)
     --dry-run    디스코드로 보내지 않고 보낼 내용만 출력 (요약본은 덮어씀)
     --test       연결 확인용 시험 카드 한 장만 보냄 (dev 데이터를 받지 않고 요약본도 건드리지 않음)
@@ -29,7 +29,7 @@ PvE·PvP 두 데이터를 한 번에 비교해서 카드 한 장으로 보낸다
 
 환경 변수
   WEBHOOK   알림을 보낼 디스코드 웹훅 (깃허브 Secrets). --dry-run 이 아닐 때만 씀
-  ROLE_ID   🔴 가 있을 때 멘션할 디스코드 역할 번호 (깃허브 Secrets). 비었거나 숫자가 아니면 멘션 없이 보냄
+  ROLE_ID   🔴 가 있을 때 멘션할 디스코드 역할 번호 (깃허브 GAME_WATCH_ROLE_ID). 비었거나 숫자가 아니면 멘션 없이 보냄
 
 끝날 때 표준 출력 마지막 줄: changed=true / changed=false (Actions 가 요약본을 올릴지 정함).
 한쪽 모드를 받지 못했으면 받은 쪽은 그대로 처리하고, 마지막 줄을 찍은 뒤 종료 코드 1 (실행 기록에 실패로 보이게).
@@ -1105,9 +1105,9 @@ def build_payload(groups, warnings=(), modes=("pve", "regular")):
     return payload
 
 
-def test_payload():
-    """웹훅 주소가 맞는지 보는 시험 카드 (손으로 실행할 때만)."""
-    return {
+def test_payload(mention=False):
+    """웹훅 주소가 맞는지 보는 시험 카드 (손으로 실행할 때만). mention=True 면 역할 멘션도 시험 (역할이 한 번 울림)."""
+    payload = {
         "embeds": [{
             "title": "연결 확인 (시험 카드)",
             "description": "tarkov.dev 데이터가 바뀌면 이 채널에 알림이 와요. 지금은 바뀐 것이 없어도 보낸 시험이에요.",
@@ -1116,13 +1116,21 @@ def test_payload():
         }],
         "allowed_mentions": {"parse": []},
     }
+    role = role_id()
+    if mention:
+        if not role:
+            print("역할 번호가 비었거나 숫자가 아님 → 멘션 없이 보냄")
+        else:
+            payload["content"] = f"<@&{role}> 멘션 시험이에요 (🔴 알림 때 이렇게 울려요)"
+            payload["allowed_mentions"]["roles"] = [role]
+    return payload
 
 
 def _printable(payload):
     """미리 보기 출력용: 역할 번호는 가림 (Secrets 값이 기록에 남지 않게)."""
     shown = json.loads(json.dumps(payload))
     if "content" in shown:
-        shown["content"] = "<@&(역할)>"
+        shown["content"] = re.sub(r"<@&\d+>", "<@&(역할)>", shown["content"])
     if "roles" in shown.get("allowed_mentions", {}):
         shown["allowed_mentions"]["roles"] = ["(역할)"]
     return shown
@@ -1384,13 +1392,14 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--from-dir")
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--mention", action="store_true")
     parser.add_argument("--corrections", default=str(CORRECTIONS))
     parser.add_argument("--modes", default="pve,regular")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
     if args.test:
-        deliver(test_payload(), args.dry_run)
+        deliver(test_payload(args.mention), args.dry_run)
         print("changed=false")
         return
     if not args.snapshot_dir:
