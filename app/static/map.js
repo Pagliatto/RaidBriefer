@@ -2375,7 +2375,7 @@ const STORY_PIN_Z = 600; // 스토리 핀 높이 (퀘스트 핀보다 위, 겹�
 // 겹쳤을 때 위에 오는 순서 (2026-11-24 사용자: 중요한 표시일수록 위, 규칙 docs/notes/map-screen.md)
 // 할 일(스토리 600 > 퀘스트 500 > 공략 400) > 나가는 길·위험·열쇠 자리 > 참고(잠긴 문·비트코인·BTR·먹을 것)
 const GUIDE_PIN_Z = 400;
-const MARKER_Z = { extracts: 300, scavExtracts: 300, transits: 280, bossZones: 250, goonZones: 250, cultistZones: 250, blackDivision: 250, keySpawns: 200, keys: 100, bitcoin: 80, btrStops: 60 };
+const MARKER_Z = { extracts: 300, scavExtracts: 300, transits: 280, bossZones: 250, goonZones: 250, cultistZones: 250, blackDivision: 250, keySpawns: 200, keys: 100, figurines: 90, bitcoin: 80, btrStops: 60 };
 // 강조(800)가 풀렸을 때 돌아갈 원래 높이
 function baseZ(marker) { return marker.baseZ || 0; }
 
@@ -3483,7 +3483,7 @@ initializePositionEditor().then(loadMapList);
 
 // ---------- 표시 켜기/끄기 (왼쪽 서랍) ----------
 // 퀘스트·먹을 것·탈출구·트랜짓·열쇠·귀중품. 고른 값은 이 브라우저에 기억 (다음에 켜도 그대로)
-const LAYER_KEYS = ["quests", "extracts", "scavExtracts", "transits", "btrStops", "keys", "bitcoin", "keySpawns", "guide", "story", "blackDivision", "bossZones", "goonZones", "cultistZones", "floorFixes"];
+const LAYER_KEYS = ["quests", "extracts", "scavExtracts", "transits", "btrStops", "keys", "bitcoin", "figurines", "keySpawns", "guide", "story", "blackDivision", "bossZones", "goonZones", "cultistZones", "floorFixes"];
 // 보스 등장 구역 셋: 서버 kind → [표시 묶음, 색, 아이콘, 겹치지 않게 띄우는 방향(m)] (2026-11-26 사용자: 보스·군즈·컬티스트로 나눔, 기본 끔)
 const BOSS_ZONE_KINDS = {
   boss: ["bossZones", "boss", "skull", [10, 0]],
@@ -3506,6 +3506,8 @@ const LAYER_INFO = {
   btrStops: { label: t("map.layerBtrStops"), mark: "mk:btr:bus", on: true },
   keys: { label: t("map.layerLocks"), mark: "mk:lock:lock", on: true },          // 열쇠로 여는 곳
   bitcoin: { label: t("map.layerBitcoin"), mark: "mk:bitcoin:bitcoin", on: true },
+  // 캐릭터 피규어(프레스티지 퀘스트용). tarkov.dev 에 위치가 들어오면 저절로 보임, 0이면 마우스를 올리면 이유
+  figurines: { label: t("map.layerFigurines"), mark: "mk:figurine:figurine", on: true, emptyHint: t("map.figurineNoData") },
   keySpawns: { label: t("map.layerKeySpawns"), mark: "mk:keyspawn:key", on: true },      // 열쇠·키카드가 바닥에 생기는 곳
 };
 const LAYER_STORAGE = "tarkovhelper.layers";
@@ -3562,6 +3564,7 @@ function renderLayerDrawer() {
     const count = layerCount(key);
     const name = el("span", "layer-name", info.label);
     if (count !== null) name.append(el("small", "layer-count", ` ${count}`));
+    if (count === 0 && info.emptyHint) btn.title = info.emptyHint;
     // 켜짐/꺼짐 상태는 다른 숨기기 버튼과 같은 눈 아이콘으로 (뜬 눈 = 지도에 보임)
     const state = el("span", "layer-state");
     state.innerHTML = iconSvg(on ? "eye" : "eye-off", 16);
@@ -3706,6 +3709,11 @@ async function drawFeatures(leaf, m) {
   // 바닥 아이템 자리: 비트코인 / 열쇠 자리 (마우스를 올리면 그 자리 열쇠)
   data.loot.forEach((spot) => {
     if (spot.bitcoin) add("bitcoin", spot.pos, markerIcon("bitcoin", "bitcoin", 16), `<b>${t("map.bitcoin")}</b>`);
+    if ((spot.figurines || []).length) {
+      const list = spot.figurines.slice(0, 5).map(escapeHtml).join("<br>") +
+        (spot.figurines.length > 5 ? t("map.andMore", { n: spot.figurines.length - 5 }) : "");
+      add("figurines", spot.pos, markerIcon("figurine", "figurine", 16), `<b>${t("map.figurine")}</b><br>${list}`);
+    }
     if (spot.keys.length) {
       const list = spot.keys.slice(0, 5).map((name, i) => keyWithWiki(name, (spot.keyWikis || [])[i])).join("<br>") +
         (spot.keys.length > 5 ? t("map.andMore", { n: spot.keys.length - 5 }) : "");
