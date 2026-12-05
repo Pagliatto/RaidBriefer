@@ -7326,16 +7326,16 @@
      "bossKilla": 2
     },
     "ZoneGoshan": {
-     "bossKilla": 1
+     "bossKilla": 3
     },
     "ZoneIDEA": {
-     "bossKilla": 10
+     "bossKilla": 3
     },
     "ZoneOLI": {
-     "bossKilla": 1
+     "bossKilla": 4
     },
     "ZoneTagilla": {
-     "bossTagilla": 7
+     "bossTagilla": 9
     }
    },
    "transits": [
@@ -7553,17 +7553,17 @@
      "bossGluhar": 2
     },
     "ZonePTOR2": {
-     "bossGluhar": 1
+     "bossGluhar": 5
     },
     "ZoneRailStrorage": {
-     "PmcBot": 13,
-     "bossGluhar": 13
+     "PmcBot": 18,
+     "bossGluhar": 18
     },
     "ZoneSubCommand": {
-     "PmcBot": 13
+     "PmcBot": 11
     },
     "ZoneSubStorage": {
-     "bossGluhar": 1
+     "bossGluhar": 2
     }
    },
    "transits": [
@@ -7694,7 +7694,8 @@
   "streets-of-tarkov": {
    "access": [],
    "bosses": [
-    "bossBoar"
+    "bossBoar",
+    "bossKolontay"
    ],
    "btr": [
     "City Center",
@@ -7789,6 +7790,12 @@
    "spawns": {
     "ZoneCarShowroom": {
      "bossBoar": 11
+    },
+    "ZoneClimova": {
+     "bossKolontay": 5
+    },
+    "ZoneMvd": {
+     "bossKolontay": 3
     }
    },
    "transits": [
@@ -8138,16 +8145,16 @@
    "raid": 35,
    "spawns": {
     "ZoneBrokenVill": {
-     "sectantPriest": 26
+     "sectantPriest": 9
     },
     "ZoneMiniHouse": {
-     "sectantPriest": 1
+     "sectantPriest": 3
     },
     "ZoneScavBase2": {
      "bossKnight": 4
     },
     "ZoneWoodCutter": {
-     "bossKojaniy": 12
+     "bossKojaniy": 4
     }
    },
    "transits": [
