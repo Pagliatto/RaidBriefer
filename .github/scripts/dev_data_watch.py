@@ -64,6 +64,11 @@ MISSING_LABELS = {"tasks_ko": "공식 한국어", "hideout": "은신처", "hideo
 REFERENCE = "참고 · "  # 이 머리말로 시작하는 묶음은 '저절로 반영되는 변화' (카드 아래쪽, 줄 수 적게)
 LINES_PER_REFERENCE = 5
 HANGUL = re.compile("[가-힣]")
+# 캐릭터 피규어(프레스티지 퀘스트용 타르코 피규어) 구분: 프로그램 app/map_views.py 와 같은 규칙.
+# 2026-12 기준 dev 바닥 자리에 0곳 → 생기면 알림 (프로그램 지도에는 저절로 보임)
+FIGURINE_NAME = re.compile(r"\bfigurine\b", re.I)
+OLD_FIGURINES = {"573478bc24597738002c6175", "59e3639286f7741777737013", "59e3658a86f7741776641ac4",
+                 "5bc9bc53d4351e00367fbcee", "5e54f62086f774219b0f1937", "62a091170b9d3c46de5b6cf2"}  # 옛 귀중품 피규어 6종
 SNAPSHOT_VERSION = 1
 COLOR = 0x6FB3EC      # 카드 왼쪽 세로줄 색 (파랑: 릴리스 공지의 호박색과 구분)
 COLOR_URGENT = 0xE5534B  # 🔴 가 있는 카드
@@ -320,6 +325,12 @@ def build_snapshot(data):
             "keys": _ids([n.get("keys") for n in _list(task.get("neededKeys")) if isinstance(n, dict)]),
         }
 
+    # 아이템 이름표를 못 받은 날은 None (피규어 자리 수를 모름 → 지난 값을 이어 씀)
+    item_en = data.get("items_en") if isinstance(data.get("items_en"), dict) and data.get("items_en") else None
+    figurine_ids = None if item_en is None else {
+        k[:-5] for k, v in item_en.items()
+        if k.endswith(" Name") and isinstance(v, str) and FIGURINE_NAME.search(v) and k[:-5] not in OLD_FIGURINES}
+
     map_rows = {}
     for m in maps.values():
         if not isinstance(m, dict):
@@ -361,6 +372,10 @@ def build_snapshot(data):
             "loot": [len(_list(m.get("lootLoose"))), _hash(_sorted_rows([_ids(l.get("items")), _points(l)]
                                                                        for l in _list(m.get("lootLoose")) if isinstance(l, dict)))],
             "access": _ids(m.get("accessKeys")),
+            # 캐릭터 피규어가 나오는 바닥 자리 수 (이름표를 못 받은 날은 None). 앱처럼 좌표가 있는 자리만 (지도에 찍을 수 있는 곳)
+            "figurines": None if figurine_ids is None else sum(
+                1 for l in _list(m.get("lootLoose"))
+                if isinstance(l, dict) and l.get("position") and figurine_ids & set(_ids(l.get("items")))),
             # 그 맵 보스 목록 (등장 구역이 비었어도 포함: 프로그램 valid_bosses 와 같음)
             "bosses": sorted({b["mob"] for b in _list(m.get("bosses")) if isinstance(b, dict) and _is_zone_boss(b.get("mob"))}),
             # 그 맵의 모든 적 이름 (보스 규칙과 상관없이: 새 이름 규칙의 보스를 놓치지 않게 '처음 보는 적'으로 알림)
@@ -585,6 +600,21 @@ def diff_bosses(old_m, new_m):
     return lines
 
 
+def diff_figurines(old_m, new_m):
+    """캐릭터 피규어 바닥 자리가 처음 생기면 🔴 (프로그램 지도에 저절로 보임 → 맞게 보이는지 확인), 다 없어지면 🟡.
+    두 날 다 수를 알 때만 (지난 요약본에 칸이 없던 첫날은 조용히 채움)."""
+    lines = []
+    for key in sorted(set(old_m) & set(new_m)):
+        before, after = old_m[key].get("figurines"), new_m[key].get("figurines")
+        if not isinstance(before, int) or not isinstance(after, int):
+            continue
+        if before == 0 and after > 0:
+            lines.append(line(RED, f"캐릭터 피규어 바닥 자리 생김 {after}곳 → 지도 '캐릭터 피규어' 표시 확인", new_m[key]["name"]))
+        elif before > 0 and after == 0:
+            lines.append(line(YELLOW, f"캐릭터 피규어 바닥 자리 모두 없어짐 ({before}곳)", new_m[key]["name"]))
+    return lines
+
+
 def _known_mob(mob):
     return mob in KNOWN_MOBS or mob.startswith(KNOWN_MOB_PREFIXES)
 
@@ -665,6 +695,9 @@ def diff(old, new):
     boss_lines = diff_bosses(old_m, new_m)
     if boss_lines:
         groups.append(("보스 등장", boss_lines))
+    figurine_lines = diff_figurines(old_m, new_m)
+    if figurine_lines:
+        groups.append(("캐릭터 피규어", figurine_lines))
     mob_lines = diff_new_mobs(old_m, new_m)
     if mob_lines:
         groups.append(("처음 보는 적", mob_lines))
@@ -970,6 +1003,13 @@ def carry_over(old, new, fetch_missing=()):
             new[field] = before
             if label not in missing:
                 missing.append(label + (" (크게 줄어듦)" if isinstance(after, dict) and after else ""))
+    # 캐릭터 피규어 자리 수를 모르는 날(None)이나 아이템 이름표를 못 받았거나 크게 줄어든 날은
+    # 맵마다 지난 값을 이어 씀 (불완전한 이름표로 센 수로 '없어짐'·'생김'을 잘못 알리지 않게)
+    items_bad = any(label.startswith(EXTRA_FIELDS["items"]) for label in missing)
+    for key, row in (new.get("maps") or {}).items():
+        before = ((old.get("maps") or {}).get(key) or {}).get("figurines")
+        if isinstance(row, dict) and (row.get("figurines") is None or items_bad) and isinstance(before, int):
+            row["figurines"] = before
     if "공식 한국어" in missing:
         # 공식 한국어 표를 못 받은 날: 목표마다 지난 값(ko)을 이어 씀 → 다음 날 비교가 끊기지 않게
         old_ko = {(qid, g.get("id")): g["ko"] for qid, q in (old.get("quests") or {}).items()
