@@ -1,6 +1,8 @@
 """tarkov.dev 공개 데이터가 지난번과 달라졌는지 보고, 달라졌으면 디스코드 관리자 채널에 요약을 보낸다.
 
-깃허브 Actions(.github/workflows/dev-data-watch.yml)가 하루 한 번 실행한다.
+깃허브 Actions(.github/workflows/dev-data-watch.yml)가 3시간마다 실행한다 (2026-12-05 사용자: 깃허브 예약이 몇 시간씩 늦어서).
+PvE·PvP 두 데이터를 한 번에 비교해서 카드 한 장으로 보낸다. 줄마다 [전체]·[PvE]·[PvP], 맵만 다른 같은 변화는 한 줄로.
+중요도: 🔴 바로 확인(역할 멘션) / 🟡 확인 / 참고. 이 감시는 'RB 가 고쳐야 하나' 담당 (게임 자체 변화는 따로 도는 감시 도구 담당).
 프로그램이 쓰는 dev 데이터는 모두 본다 (2026-11-29 사용자: 콜론타이가 빠진 걸 놓친 뒤 "우리가 쓰는 데이터는 다 알림").
 카드 위쪽 = 우리 할 일이 생길 수 있는 것: 퀘스트(추가·삭제·이름·목표 글·맵·개수·자리 수·준비물 아이템·FIR·열쇠·
   자리 좌표·상인·레벨·퀘스트 맵·선행 퀘스트·위키 링크), 공식 한국어 목표 문장이 생기거나 없어짐, 지도 표시(탈출구·트랜짓·BTR 이름),
@@ -12,21 +14,25 @@
 우리가 손으로 적은 보정(data/corrections.json)과 겹치는 변경은 카드 맨 위에 따로 모은다
 (dev 가 따라잡아 보정을 빼도 되는 것, 보정이 기대는 dev 값이 바뀐 것). 그래서 보스 등장 구역도 요약본에 담는다.
 
-지난 상태는 요약본(snapshot.json) 하나로 둔다. Actions 가 전용 가지에 보관한다.
+지난 상태는 요약본 폴더에 둔다: snapshot.json (PvE), snapshot-regular.json (PvP), status.json ('반영 현황' 글 번호와
+데이터 종류별 마지막으로 바뀐 날). Actions 가 전용 가지에 보관한다.
 
 쓰는 법
-  python .github/scripts/dev_data_watch.py --snapshot <요약본 경로> [--dry-run] [--from-dir <폴더>]
-  python .github/scripts/dev_data_watch.py --test [--dry-run]
-    --snapshot   지난 요약본을 읽고, 끝나면 새 요약본으로 덮어씀 (없으면 새로 만들고 알림은 안 보냄)
+  python .github/scripts/dev_data_watch.py --snapshot-dir <요약본 폴더> [--dry-run] [--from-dir <폴더>] [--modes pve,regular]
+  python .github/scripts/dev_data_watch.py --test [--mention] [--dry-run]
+    --snapshot-dir  지난 요약본을 읽고, 끝나면 새 요약본으로 덮어씀 (없는 모드는 새로 만들고 그 모드 알림은 안 보냄)
     --dry-run    디스코드로 보내지 않고 보낼 내용만 출력 (요약본은 덮어씀)
     --test       연결 확인용 시험 카드 한 장만 보냄 (dev 데이터를 받지 않고 요약본도 건드리지 않음)
-    --from-dir   인터넷 대신 폴더의 pve_<이름>.json (FILES·EXTRA_FILES) 과 map_views.json 을 읽음 (내 PC 시험용, 프로그램 cache 폴더 그대로)
+    --from-dir   인터넷 대신 폴더의 <모드>_<이름>.json (FILES·EXTRA_FILES) 과 map_views.json 을 읽음 (내 PC 시험용, 프로그램 cache 폴더 그대로)
     --corrections  보정 파일 경로 (기본: 이 저장소의 data/corrections.json, 시험용)
+    --modes      비교할 데이터 (기본 pve,regular)
 
 환경 변수
-  WEBHOOK   알림을 보낼 디스코드 웹훅 (깃허브 Secrets). --dry-run 이 아니고 바뀐 것이 있을 때만 씀
+  WEBHOOK   알림을 보낼 디스코드 웹훅 (깃허브 Secrets). --dry-run 이 아닐 때만 씀
+  ROLE_ID   🔴 가 있을 때 멘션할 디스코드 역할 번호 (깃허브 GAME_WATCH_ROLE_ID). 비었거나 숫자가 아니면 멘션 없이 보냄
 
-끝날 때 표준 출력 마지막 줄: changed=true / changed=false (Actions 가 요약본을 올릴지 정함)
+끝날 때 표준 출력 마지막 줄: changed=true / changed=false (Actions 가 요약본을 올릴지 정함).
+한쪽 모드를 받지 못했으면 받은 쪽은 그대로 처리하고, 마지막 줄을 찍은 뒤 종료 코드 1 (실행 기록에 실패로 보이게).
 """
 import argparse
 import hashlib
@@ -39,6 +45,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # 데이터 종류: pve (PvE) / regular (PvP·시즌, 2026-11-30 모드 3개 지원). --mode 로 고름
@@ -59,6 +66,34 @@ LINES_PER_REFERENCE = 5
 HANGUL = re.compile("[가-힣]")
 SNAPSHOT_VERSION = 1
 COLOR = 0x6FB3EC      # 카드 왼쪽 세로줄 색 (파랑: 릴리스 공지의 호박색과 구분)
+COLOR_URGENT = 0xE5534B  # 🔴 가 있는 카드
+KST = timezone(timedelta(hours=9))
+# 줄 중요도: 🔴 바로 확인(멘션) / 🟡 확인 / 참고 (프로그램이 저절로 따라가는 것)
+RED, YELLOW, REF = "red", "yellow", "ref"
+SECTION_NAMES = {RED: "🔴 바로 확인", YELLOW: "🟡 확인"}
+# 바뀐 퀘스트 가운데 🔴 로 보는 변화 (diff_quest 의 글 머리). 나머지(레벨·상인·준비물·선행·위키 등)는 🟡
+RED_QUEST_NOTES = ("이름 ", "퀘스트 맵", "목표 추가", "목표 삭제", "목표 글", "목표 맵", "개수 바뀜", "종류·선택")
+# 바뀐 퀘스트 글 가운데 전후 값이 글에 다 들어 있는 것 (이 글이 같으면 두 모드에서 같은 변화)
+SELF_DESCRIBING_NOTES = ("이름 ", "상인 ", "레벨 ", "퀘스트 맵")
+# 적 이름(mob) → 사람이 읽는 이름. 표에 없는 이름은 원래 이름 그대로 (숨기지 않음)
+MOB_NAMES = {
+    "bossKolontay": "Kollontay", "bossBully": "Reshala", "bossKnight": "Goons", "bossGluhar": "Glukhar",
+    "bossKilla": "Killa", "bossKojaniy": "Shturman", "bossSanitar": "Sanitar", "bossTagilla": "Tagilla",
+    "bossZryachiy": "Zryachiy", "bossBoar": "Kaban", "bossPartisan": "Partisan", "sectantPriest": "컬티스트 사제",
+    "blackDivision": "블랙 디비전", "PmcBot": "레이더", "ExUsec": "로그",
+}
+# '처음 보는 적'에서 빼는 이미 아는 이름 (감염자·PMC)
+KNOWN_MOB_PREFIXES = ("infected",)
+KNOWN_MOBS = {"pmcBEAR", "pmcUSEC"}
+# '반영 현황' 글: 묶음 제목 → 데이터 종류 (보정 겹침·받지 못한 데이터는 데이터 변화가 아니라 뺌)
+STATUS_KINDS = ("퀘스트", "공식 한국어", "지도 표시", "보스·적", "지도 그림·층", "지도 좌표·기타", "은신처", "상인·아이템 이름")
+STATUS_OF_GROUP = {"새 퀘스트": "퀘스트", "사라진 퀘스트": "퀘스트", "바뀐 퀘스트": "퀘스트", "공식 한국어": "공식 한국어",
+                   "지도 표시": "지도 표시", "보스 등장": "보스·적", "처음 보는 적": "보스·적", "블랙 디비전 등장": "보스·적",
+                   "지도 그림·층 설정": "지도 그림·층", "지도 좌표": "지도 좌표·기타",
+                   "맵 기타 (잠긴 문·바닥 아이템·레이드 시간·맵 열쇠)": "지도 좌표·기타", "은신처": "은신처",
+                   "상인 이름": "상인·아이템 이름", "아이템 이름": "상인·아이템 이름"}
+SNAPSHOT_FILES = {"pve": "snapshot.json", "regular": "snapshot-regular.json"}
+STATUS_FILE = "status.json"
 DESC_LIMIT = 4096     # 디스코드 카드 본문 최대 글자 수
 LINES_PER_GROUP = 12  # 한 묶음에서 보여 줄 줄 수 (넘으면 '외 N개')
 # 퀘스트·맵 수가 지난번의 이 비율 아래로 줄면 dev 쪽 고장으로 보고 요약본을 덮어쓰지 않음
@@ -328,6 +363,8 @@ def build_snapshot(data):
             "access": _ids(m.get("accessKeys")),
             # 그 맵 보스 목록 (등장 구역이 비었어도 포함: 프로그램 valid_bosses 와 같음)
             "bosses": sorted({b["mob"] for b in _list(m.get("bosses")) if isinstance(b, dict) and _is_zone_boss(b.get("mob"))}),
+            # 그 맵의 모든 적 이름 (보스 규칙과 상관없이: 새 이름 규칙의 보스를 놓치지 않게 '처음 보는 적'으로 알림)
+            "mobs": sorted({b["mob"] for b in _list(m.get("bosses")) if isinstance(b, dict) and isinstance(b.get("mob"), str) and b["mob"]}),
         }
     snapshot = {"version": SNAPSHOT_VERSION, "quests": quests, "maps": map_rows}
     # 덧붙여 보는 칸: 못 받은 날은 None → main 이 지난 값을 이어 씀
@@ -511,8 +548,20 @@ def _boss_presence(old_row, new_row):
     return changes, before, after
 
 
+def mob_name(mob):
+    """적 이름을 사람이 읽는 이름으로: Kollontay(bossKolontay). 표에 없으면 원래 이름 그대로."""
+    return f"{MOB_NAMES[mob]}({mob})" if mob in MOB_NAMES else str(mob)
+
+
+def line(sev, text, map_name=None, detail="", key=""):
+    """카드 한 줄: (중요도, 맵 이름 또는 None, 글, 덧붙임, 합치기 열쇠). 맵만 다른 같은 글은 한 줄로 묶고,
+    덧붙임(등장 구역 등)은 묶인 맵이 하나일 때만 보여 줌. 열쇠가 다르면 글이 같아도 다른 변화
+    (예: '개수 바뀜 1' 이 모드마다 다른 목표일 때)라 [전체] 로 합치지 않음."""
+    return (sev, map_name, text, detail, key)
+
+
 def diff_bosses(old_m, new_m):
-    """맵마다 보스가 생기거나 빠졌는지, 등장 구역 이름이 바뀌었는지 (자리 수 변화는 시끄러워서 안 봄)."""
+    """맵마다 보스가 생기거나 빠졌는지(🔴), 등장 구역 이름이 바뀌었는지(🟡). 자리 수 변화는 시끄러워서 안 봄."""
     lines = []
     for key in sorted(set(old_m) & set(new_m)):
         presence = _boss_presence(old_m[key], new_m[key])
@@ -524,15 +573,33 @@ def diff_bosses(old_m, new_m):
             return ", ".join(sorted(table.get(mob, ()))[:3]) or "없음"
         for mob in sorted(set(changes) | set(before) | set(after)):
             if changes.get(mob) == "added":
-                lines.append(f"{name}: 보스 생김 {mob} (구역 {zones(after, mob)})")
+                lines.append(line(RED, f"보스 생김 {mob_name(mob)}", name, f"구역 {zones(after, mob)}"))
             elif changes.get(mob) == "removed":
-                lines.append(f"{name}: 보스 빠짐 {mob} (구역 {zones(before, mob)})")
+                lines.append(line(RED, f"보스 빠짐 {mob_name(mob)}", name, f"구역 {zones(before, mob)}"))
             elif before.get(mob, set()) != after.get(mob, set()):
                 before.setdefault(mob, set())
                 after.setdefault(mob, set())
                 came, gone = sorted(after[mob] - before[mob]), sorted(before[mob] - after[mob])
                 parts = ([f"+{', '.join(came[:3])}"] if came else []) + ([f"-{', '.join(gone[:3])}"] if gone else [])
-                lines.append(f"{name}: {mob} 등장 구역 " + " ".join(parts))
+                lines.append(line(YELLOW, f"{mob_name(mob)} 등장 구역 " + " ".join(parts), name))
+    return lines
+
+
+def _known_mob(mob):
+    return mob in KNOWN_MOBS or mob.startswith(KNOWN_MOB_PREFIXES)
+
+
+def diff_new_mobs(old_m, new_m):
+    """어느 맵에서도 본 적 없는 적 이름이 생겼는지 (🔴). 보스 규칙(boss…·sectantPriest)에 안 맞아도 알림.
+    지난 요약본에 적 이름 목록(mobs)이 하나도 없으면 첫 실행이라 알리지 않음 (조용히 채움)."""
+    if not any(isinstance(row.get("mobs"), list) for row in old_m.values()):
+        return []
+    seen = {mob for row in old_m.values() for mob in _list(row.get("mobs"))}
+    lines = []
+    for key in sorted(new_m):
+        for mob in _list(new_m[key].get("mobs")):
+            if mob not in seen and not _known_mob(mob):
+                lines.append(line(RED, f"처음 보는 적 {mob_name(mob)} → 이름표·보스 규칙 확인", new_m[key]["name"]))
     return lines
 
 
@@ -554,8 +621,12 @@ def diff(old, new):
     for key, quest in new_q.items():
         if key in old_q:
             notes = diff_quest(old_q[key], quest, items, traders)
-            if notes:
-                edited.append(f"{quest['name']}: " + " · ".join(notes))
+            # 변화마다 한 줄 (두 모드에서 같은 변화는 [전체] 로 합치고, 한쪽만 바뀐 변화만 '(PvP 는 그대로)').
+            # '개수 바뀜 1' 처럼 값이 안 보이는 글은 퀘스트 전후 지문이 같을 때만 같은 변화로 봄
+            fingerprint = _hash([old_q[key], quest])
+            for note in notes:
+                edited.append((RED if note.startswith(RED_QUEST_NOTES) else YELLOW, f"{quest['name']}: {note}",
+                               "" if note.startswith(SELF_DESCRIBING_NOTES) else fingerprint))
             # 게임 공식 한국어 목표 문장이 생기거나 없어짐 (우리 번역 ko_overrides 를 빼거나 다시 넣을 신호)
             before = {g.get("id"): g.get("ko") for g in _list(old_q[key].get("objectives")) if "ko" in g}
             after = {g.get("id"): g.get("ko") for g in _list(quest.get("objectives")) if "ko" in g}
@@ -566,47 +637,52 @@ def diff(old, new):
             if gone:
                 korean.append(f"{quest['name']}: 공식 한국어 목표 {gone}개 없어짐 → 우리 번역이 필요한지 확인")
     if added:
-        groups.append(("새 퀘스트", sorted(added)))
+        groups.append(("새 퀘스트", [line(RED, text) for text in sorted(added)]))
     if removed:
-        groups.append(("사라진 퀘스트", sorted(removed)))
+        groups.append(("사라진 퀘스트", [line(RED, text) for text in sorted(removed)]))
     if edited:
-        groups.append(("바뀐 퀘스트", sorted(edited)))
+        groups.append(("바뀐 퀘스트", [line(sev, text, key=k) for sev, text, k in sorted(edited, key=lambda row: row[1])]))
     if korean:
-        groups.append(("공식 한국어", sorted(korean)))
+        groups.append(("공식 한국어", [line(YELLOW, text) for text in sorted(korean)]))
 
     old_m, new_m = old.get("maps") or {}, new.get("maps") or {}
     map_lines = []
     for key in sorted(set(old_m) | set(new_m)):
         if key not in old_m:
-            map_lines.append(f"{new_m[key]['name']}: 새 맵")
+            map_lines.append(line(RED, "새 맵", new_m[key]["name"]))
             continue
         if key not in new_m:
-            map_lines.append(f"{old_m[key]['name']}: 맵이 사라짐")
+            map_lines.append(line(RED, "맵이 사라짐", old_m[key]["name"]))
             continue
         for field, label in (("extracts", "탈출구"), ("transits", "트랜짓"), ("btr", "BTR 정류장")):
             gone, came = _count_diff(_list(old_m[key].get(field)), _list(new_m[key].get(field)))
             if came:
-                map_lines.append(f"{new_m[key]['name']}: {label} 추가 {len(came)} ({', '.join(came[:3])})")
+                map_lines.append(line(YELLOW, f"{label} 추가 {len(came)} ({', '.join(came[:3])})", new_m[key]["name"]))
             if gone:
-                map_lines.append(f"{new_m[key]['name']}: {label} 삭제 {len(gone)} ({', '.join(gone[:3])})")
+                map_lines.append(line(YELLOW, f"{label} 삭제 {len(gone)} ({', '.join(gone[:3])})", new_m[key]["name"]))
     if map_lines:
         groups.append(("지도 표시", map_lines))
     boss_lines = diff_bosses(old_m, new_m)
     if boss_lines:
         groups.append(("보스 등장", boss_lines))
+    mob_lines = diff_new_mobs(old_m, new_m)
+    if mob_lines:
+        groups.append(("처음 보는 적", mob_lines))
     view_lines = diff_views(old.get("views"), new.get("views"), new_m)
     if view_lines:
-        groups.append(("지도 그림·층 설정", view_lines))
+        groups.append(("지도 그림·층 설정", [line(YELLOW, text, name) for name, text in view_lines]))
 
     # ---- 참고: 프로그램이 저절로 따라가는 변화 ----
     for title, lines in (("지도 좌표", diff_positions(old_m, new_m)),
                          ("블랙 디비전 등장", diff_black_division(old_m, new_m)),
-                         ("맵 기타 (잠긴 문·바닥 아이템·레이드 시간·맵 열쇠)", diff_map_misc(old_m, new_m, items)),
-                         ("은신처", diff_hideout(old.get("hideout"), new.get("hideout"), items, traders)),
+                         ("맵 기타 (잠긴 문·바닥 아이템·레이드 시간·맵 열쇠)", diff_map_misc(old_m, new_m, items))):
+        if lines:
+            groups.append((REFERENCE + title, [line(REF, text, name) for name, text in lines]))
+    for title, lines in (("은신처", diff_hideout(old.get("hideout"), new.get("hideout"), items, traders)),
                          ("상인 이름", diff_names(old.get("traders"), new.get("traders"))),
                          ("아이템 이름", diff_names(old.get("items"), new.get("items")))):
         if lines:
-            groups.append((REFERENCE + title, lines))
+            groups.append((REFERENCE + title, [line(REF, text) for text in lines]))
     return groups
 
 
@@ -615,9 +691,9 @@ def diff_views(old, new, maps):
         return []
     def name(key):
         return (maps.get(key) or {}).get("name") or key
-    lines = [f"{name(k)}: 새 지도 설정" for k in sorted(set(new) - set(old))]
-    lines += [f"{name(k)}: 지도 설정이 사라짐" for k in sorted(set(old) - set(new))]
-    lines += [f"{name(k)}: 지도 그림·좌표 변환·층 설정이 바뀜 → 지도 탭·층 보정 확인" for k in sorted(set(old) & set(new)) if old[k] != new[k]]
+    lines = [(name(k), "새 지도 설정") for k in sorted(set(new) - set(old))]
+    lines += [(name(k), "지도 설정이 사라짐") for k in sorted(set(old) - set(new))]
+    lines += [(name(k), "지도 그림·좌표 변환·층 설정이 바뀜 → 지도 탭·층 보정 확인") for k in sorted(set(old) & set(new)) if old[k] != new[k]]
     return lines
 
 
@@ -630,7 +706,7 @@ def diff_positions(old_m, new_m):
         before, after = old_m[key]["pos"] or {}, new_m[key]["pos"] or {}
         moved = sorted(label for label in set(before) & set(after) if before[label] != after[label])
         if moved:
-            lines.append(f"{new_m[key]['name']}: 좌표 움직임 {len(moved)} ({', '.join(moved[:3])})")
+            lines.append((new_m[key]["name"], f"좌표 움직임 {len(moved)} ({', '.join(moved[:3])})"))
     return lines
 
 
@@ -645,7 +721,7 @@ def diff_black_division(old_m, new_m):
         recount = [z for z in set(before) & set(after) if before[z] != after[z]]
         if recount:
             parts.append(f"자리 수 바뀜 {len(recount)}")
-        lines.append(f"{new_m[key]['name']}: 등장 구역 " + ", ".join(parts))
+        lines.append((new_m[key]["name"], "등장 구역 " + ", ".join(parts)))
     return lines
 
 
@@ -661,7 +737,7 @@ def diff_map_misc(old_m, new_m, items):
         if _both(before, after, "access") and before["access"] != after["access"]:
             notes.append(f"맵 입장 열쇠 {_id_changes(before['access'], after['access'], items)}")
         if notes:
-            lines.append(f"{after['name']}: " + " · ".join(notes))
+            lines.append((after["name"], " · ".join(notes)))
     return lines
 
 
@@ -832,9 +908,9 @@ def overlap(old, new, corrections):
         changes = (_boss_presence(pair[0], pair[1]) or ({},))[0]
         for mob in sorted(manual):
             if changes.get(mob) == "removed":
-                lines.append(f"{pair[1]['name']} 보스 {mob}: dev 맵 보스 목록에서 빠짐 → 우리가 찍은 자리도 안 보임, 보정을 지울지 확인")
+                lines.append(f"{pair[1]['name']} 보스 {mob_name(mob)}: dev 맵 보스 목록에서 빠짐 → 우리가 찍은 자리도 안 보임, 보정을 지울지 확인")
             elif changes.get(mob) == "added":
-                lines.append(f"{pair[1]['name']} 보스 {mob}: dev 맵 보스 목록에 다시 생김 → 우리가 찍은 자리가 다시 보임, 겹치는지 확인")
+                lines.append(f"{pair[1]['name']} 보스 {mob_name(mob)}: dev 맵 보스 목록에 다시 생김 → 우리가 찍은 자리가 다시 보임, 겹치는지 확인")
         for name, bosses in ours.items():
             if name.startswith("manual_"):
                 continue
@@ -917,97 +993,265 @@ def looks_broken(old, new):
 # ---------- 알림 ----------
 
 LINE_LIMIT = 300  # 한 줄 최대 글자 (넘으면 '…')
-# 카드가 길면 이 순서로 줄여 봄: (중요 묶음 줄 수, 참고 묶음 줄 수). 참고 0 = 제목과 개수만, None = 참고 통째로 한 줄
+# 카드가 길면 이 순서로 줄여 봄: (🔴·🟡 묶음 줄 수, 참고 묶음 줄 수). 참고 0 = 제목과 개수만, None = 참고 통째로 한 줄
 SHRINK_STEPS = ((LINES_PER_GROUP, LINES_PER_REFERENCE), (LINES_PER_GROUP, 0), (LINES_PER_GROUP, None),
                 (6, None), (3, None), (1, None), (0, None))
 
 
-def _short(line):
-    return line if len(line) <= LINE_LIMIT else line[: LINE_LIMIT - 1].rstrip() + "…"
+def _short(text):
+    return text if len(text) <= LINE_LIMIT else text[: LINE_LIMIT - 1].rstrip() + "…"
 
 
-def _render(warning, important, reference, limit, reference_limit):
-    parts = [f"⚠ {warning}"] if warning else []
-    for title, lines in important:
-        shown = [f"• {_short(line)}" for line in lines[:limit]]
-        if len(lines) > limit:
-            shown.append(f"…외 {len(lines) - limit}개")
-        parts.append(f"**{title} {len(lines)}**" + ("\n" + "\n".join(shown) if shown else ""))
+def combine(per_mode):
+    """모드별 묶음 {모드: [(제목, [줄])]} → 카드에 쓸 묶음 [(제목, 중요도, [글])].
+    먼저 맵 하나씩 두 모드를 맞춰 보고(같은 맵의 같은 변화 = [전체]), 그다음 모드 표시가 같은 줄끼리 맵을 묶음.
+    그래서 PvE 는 세관·삼림, PvP 는 세관만 바뀌면 '[전체] … — Customs' + '[PvE] … — Woods (PvP 는 그대로)'.
+    '(PvP 는 그대로)'는 다른 쪽에 같은 글(같은 맵)이 아예 없는 🔴·🟡 줄에만 (다른 쪽도 비교한 날만)."""
+    compared = list(per_mode)
+    cells, seen = {}, {}
+    for mode, groups in per_mode.items():
+        for title, lines in groups:
+            for sev, map_name, text, detail, key in lines:
+                cell = cells.setdefault((title, sev, text, key, map_name), {"modes": [], "details": set()})
+                if mode not in cell["modes"]:
+                    cell["modes"].append(mode)
+                cell["details"].add(detail)
+                seen.setdefault((title, text, map_name), set()).add(mode)
+    rows = {}
+    for (title, sev, text, key, map_name), cell in cells.items():
+        modes = tuple(m for m in compared if m in cell["modes"])
+        unchanged = tuple(m for m in compared if m not in seen[(title, text, map_name)])
+        row = rows.setdefault((title, sev, text, key, modes, unchanged), {"maps": [], "details": set()})
+        if map_name is not None:
+            row["maps"].append(map_name)
+        row["details"] |= cell["details"]
+    out = {}
+    for (title, sev, text, _, modes, unchanged), row in rows.items():
+        if len(compared) > 1 and len(modes) == len(compared):
+            shown = "[전체] "
+        else:
+            shown = "".join(f"[{MODE_NAMES[m]}]" for m in modes) + " "
+        shown += text
+        # 덧붙임(등장 구역 등)은 맵이 하나이고 값이 하나일 때만 (여러 맵·모드마다 다르면 읽기 어려움)
+        if len(row["maps"]) <= 1 and len(row["details"]) == 1 and next(iter(row["details"])):
+            shown += f" ({next(iter(row['details']))})"
+        if row["maps"]:
+            shown += " — " + "·".join(row["maps"])
+        if unchanged and sev != REF:
+            shown += f" ({'·'.join(MODE_NAMES[m] for m in unchanged)} 는 그대로)"
+        out.setdefault((title, sev), []).append((text, shown))
+    # 같은 글([PvE]·[PvP] 로 나뉜 줄)이 붙어 보이게 글 순서로 (같은 글끼리는 원래 순서)
+    return [(title, sev, [shown for _, shown in sorted(lines, key=lambda row: row[0])]) for (title, sev), lines in out.items()]
+
+
+def _render(warnings, groups, limit, reference_limit):
+    parts = [f"⚠ {warning}" for warning in warnings]
+    for sev in (RED, YELLOW):
+        section = [(title, lines) for title, s, lines in groups if s == sev]
+        if not section:
+            continue
+        parts.append(f"__**{SECTION_NAMES[sev]}**__")
+        for title, lines in section:
+            shown = [f"• {_short(text)}" for text in lines[:limit]]
+            if len(lines) > limit:
+                shown.append(f"…외 {len(lines) - limit}개")
+            parts.append(f"**{title} {len(lines)}**" + ("\n" + "\n".join(shown) if shown else ""))
+    reference = [(title, lines) for title, s, lines in groups if s == REF]
     if reference:
         parts.append("── 참고: 프로그램이 저절로 따라가는 변화 ──")
         if reference_limit is None:
             parts.append(" · ".join(f"{title[len(REFERENCE):]} {len(lines)}" for title, lines in reference))
         else:
             for title, lines in reference:
-                shown = [f"• {_short(line)}" for line in lines[:reference_limit]]
+                shown = [f"• {_short(text)}" for text in lines[:reference_limit]]
                 if len(lines) > reference_limit and reference_limit:
                     shown.append(f"…외 {len(lines) - reference_limit}개")
                 parts.append(f"**{title[len(REFERENCE):]} {len(lines)}**" + ("\n" + "\n".join(shown) if shown else ""))
     return "\n\n".join(parts)
 
 
-def build_payload(groups, warning=""):
-    # 중요한 묶음 먼저, 참고 묶음은 구분선 아래에 줄 수를 적게.
-    # 글자 수(4096)가 넘치면 참고부터, 그다음 중요 묶음의 줄 수를 줄임 → 묶음 제목과 개수는 끝까지 남음
-    important = [g for g in groups if not g[0].startswith(REFERENCE)]
-    reference = [g for g in groups if g[0].startswith(REFERENCE)]
+def role_id():
+    """멘션할 역할 번호 (Secrets). 숫자가 아니면 없는 것으로 (값은 출력하지 않음)."""
+    value = (os.environ.get("ROLE_ID") or "").strip()
+    return value if value.isdigit() else ""
+
+
+def build_payload(groups, warnings=(), modes=("pve", "regular")):
+    """groups = combine() 결과. 🔴 → 🟡 → 참고 순서. 글자 수(4096)가 넘치면 참고부터, 그다음 🔴·🟡 줄 수를 줄임
+    → 묶음 제목과 개수는 끝까지 남음. 🔴 가 있으면 역할 하나만 멘션 (@everyone 등은 울리지 않음)."""
+    warnings = list(warnings)
     for limit, reference_limit in SHRINK_STEPS:
-        description = _render(warning, important, reference, limit, reference_limit)
+        description = _render(warnings, groups, limit, reference_limit)
         if len(description) <= DESC_LIMIT:
             break
     if len(description) > DESC_LIMIT:
         description = description[: DESC_LIMIT - 1].rstrip() + "…"
-    title = (f"[{MODE_NAMES[MODE]}] " if MODE != "pve" else "") + "tarkov.dev 데이터가 바뀌었어요" + (
-        " (참고만)" if groups and not important and not warning else "")
-    return {
+    urgent = any(sev == RED for _, sev, _ in groups)
+    only_reference = groups and all(sev == REF for _, sev, _ in groups) and not warnings
+    payload = {
         "embeds": [{
-            "title": title,
+            "title": ("🔴 " if urgent else "") + "tarkov.dev 데이터가 바뀌었어요" + (" (참고만)" if only_reference else ""),
             "description": description,
-            "color": COLOR,
-            "footer": {"text": f"RaidBriefer · dev data watch ({MODE_NAMES[MODE]})"},
+            "color": COLOR_URGENT if urgent else COLOR,
+            "footer": {"text": "RaidBriefer · dev data watch (" + "·".join(MODE_NAMES[m] for m in modes) + ")"},
         }],
-        # @everyone 같은 멘션이 울리지 않게 (dev 글에 섞여 있어도)
+        # @everyone 같은 멘션이 울리지 않게 (dev 글에 섞여 있어도). 🔴 일 때만 정한 역할 하나를 허용
         "allowed_mentions": {"parse": []},
     }
+    role = role_id()
+    if urgent and role:
+        payload["content"] = f"<@&{role}>"
+        payload["allowed_mentions"]["roles"] = [role]
+    return payload
 
 
-def test_payload():
-    """웹훅 주소가 맞는지 보는 시험 카드 (손으로 실행할 때만)."""
-    return {
+def test_payload(mention=False):
+    """웹훅 주소가 맞는지 보는 시험 카드 (손으로 실행할 때만). mention=True 면 역할 멘션도 시험 (역할이 한 번 울림)."""
+    payload = {
         "embeds": [{
             "title": "연결 확인 (시험 카드)",
             "description": "tarkov.dev 데이터가 바뀌면 이 채널에 알림이 와요. 지금은 바뀐 것이 없어도 보낸 시험이에요.",
             "color": COLOR,
-            "footer": {"text": f"RaidBriefer · dev data watch ({MODE_NAMES[MODE]})"},
+            "footer": {"text": "RaidBriefer · dev data watch (PvE·PvP)"},
         }],
         "allowed_mentions": {"parse": []},
     }
+    role = role_id()
+    if mention:
+        if not role:
+            print("역할 번호가 비었거나 숫자가 아님 → 멘션 없이 보냄")
+        else:
+            payload["content"] = f"<@&{role}> 멘션 시험이에요 (🔴 알림 때 이렇게 울려요)"
+            payload["allowed_mentions"]["roles"] = [role]
+    return payload
+
+
+def _printable(payload):
+    """미리 보기 출력용: 역할 번호는 가림 (Secrets 값이 기록에 남지 않게)."""
+    shown = json.loads(json.dumps(payload))
+    if "content" in shown:
+        shown["content"] = re.sub(r"<@&\d+>", "<@&(역할)>", shown["content"])
+    if "roles" in shown.get("allowed_mentions", {}):
+        shown["allowed_mentions"]["roles"] = ["(역할)"]
+    return shown
+
+
+def _webhook():
+    webhook = (os.environ.get("WEBHOOK") or "").strip()
+    if not webhook:
+        raise SystemExit("WEBHOOK 이 비어 있음 (깃허브 Secrets 확인)")
+    return webhook
 
 
 def deliver(payload, dry_run):
     if dry_run:
-        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        print(json.dumps(_printable(payload), ensure_ascii=False, indent=2))
         return
-    webhook = (os.environ.get("WEBHOOK") or "").strip()
-    if not webhook:
-        raise SystemExit("WEBHOOK 이 비어 있음 (깃허브 Secrets 확인)")
-    send(webhook, payload)
+    send(_webhook(), payload)
 
 
-def send(webhook, payload):
+def _request(url, payload, method="POST"):
     req = urllib.request.Request(
-        webhook,
+        url,
         data=json.dumps(payload).encode("utf-8"),
         # 디스코드는 기본 파이썬 이름(User-Agent)을 막는 경우가 있음
         headers={"Content-Type": "application/json", "User-Agent": "RaidBriefer-dev-data-watch (github actions)"},
-        method="POST",
+        method=method,
     )
+    with urllib.request.urlopen(req, timeout=30) as res:
+        body = res.read().decode("utf-8", "replace")
+        return res.status, body
+
+
+def send(webhook, payload):
     try:
-        with urllib.request.urlopen(req, timeout=30) as res:
-            print(f"보냄: HTTP {res.status}")
+        status, _ = _request(webhook, payload)
+        print(f"보냄: HTTP {status}")
     except urllib.error.HTTPError as e:
         # 웹훅 주소는 출력하지 않음
         raise SystemExit(f"디스코드가 거절함: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:500]}")
+
+
+# ---------- 반영 현황 글 ----------
+# 데이터 종류마다 마지막으로 바뀐 날을 한 글에 늘 고쳐 둠 (tarkov.dev 가 늦는 건지 정말 변화가 없는 건지 구분).
+# 새 글을 계속 올리지 않고 같은 웹훅으로 올린 글 하나를 고침 (글 번호는 status.json). 실패해도 감시는 계속.
+
+def read_status(path):
+    try:
+        status = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        status = None
+    if not isinstance(status, dict) or not isinstance(status.get("last"), dict):
+        status = {"since": None, "message_id": None, "last": {}}
+    if not isinstance(status.get("message_id"), str) or not status["message_id"].isdigit():
+        status["message_id"] = None
+    status["last"] = {kind: {m: d for m, d in modes.items() if m in MODE_NAMES and isinstance(d, str)}
+                      for kind, modes in status["last"].items() if kind in STATUS_KINDS and isinstance(modes, dict)}
+    return status
+
+
+def note_changes(status, mode, groups, today):
+    """그 모드에서 바뀐 데이터 종류의 날짜를 오늘로."""
+    status["since"] = status.get("since") or today
+    for title, _ in groups:
+        kind = STATUS_OF_GROUP.get(title[len(REFERENCE):] if title.startswith(REFERENCE) else title)
+        if kind:
+            status["last"].setdefault(kind, {})[mode] = today
+
+
+def status_payload(status, checked, modes):
+    """checked = {모드: 확인 시각 글 또는 None(받지 못함)}."""
+    def day(kind, mode):
+        value = status["last"].get(kind, {}).get(mode)
+        return value[5:] if value else "—"
+    rows = [f"• {kind}: " + " / ".join(day(kind, m) for m in modes) for kind in STATUS_KINDS]
+    check = " · ".join(f"{MODE_NAMES[m]} {checked.get(m) or '받지 못함'}" for m in modes)
+    description = "\n".join([
+        "마지막으로 바뀐 날 (" + " / ".join(MODE_NAMES[m] for m in modes) + ")",
+        *rows,
+        "",
+        f"마지막 확인: {check} (한국 시간)",
+        f"기록 시작: {status.get('since') or '—'} ('—' = 그 뒤로 바뀐 적 없음)",
+    ])
+    return {
+        "embeds": [{"title": "tarkov.dev 반영 현황", "description": description, "color": COLOR,
+                    "footer": {"text": "RaidBriefer · dev data watch · 이 글은 3시간마다 고쳐져요"}}],
+        "allowed_mentions": {"parse": []},
+    }
+
+
+def update_status_message(status, payload, dry_run):
+    """글이 있으면 고치고, 없거나 지워졌으면 새로 올림. 글 번호가 바뀌면 True (status.json 을 저장해야 함)."""
+    if dry_run:
+        print("[반영 현황 글]")
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return False
+    # 웹훅 주소 뒤에 ?thread_id= 등이 붙어 있어도 그대로 이어 붙임
+    base, _, query = _webhook().partition("?")
+    if status.get("message_id"):
+        try:
+            _request(f"{base}/messages/{status['message_id']}" + (f"?{query}" if query else ""), payload, "PATCH")
+            print("반영 현황 글을 고침")
+            return False
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                print(f"반영 현황 글을 고치지 못함: HTTP {e.code} (다음 실행에 다시)")
+                return False
+            print("반영 현황 글이 지워져 있음 → 새로 올림")
+        except (OSError, http.client.HTTPException) as e:
+            print(f"반영 현황 글을 고치지 못함 ({type(e).__name__}, 다음 실행에 다시)")
+            return False
+    try:
+        _, body = _request(f"{base}?wait=true" + (f"&{query}" if query else ""), payload)
+        message_id = str(json.loads(body).get("id") or "")
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        print(f"반영 현황 글을 올리지 못함 ({type(e).__name__}, 다음 실행에 다시)")
+        return False
+    if not message_id.isdigit():
+        return False
+    status["message_id"] = message_id
+    print("반영 현황 글을 새로 올림")
+    return True
 
 
 def read_snapshot(path):
@@ -1086,84 +1330,131 @@ QUEST_FIELD_TYPES = {"trader": lambda v: isinstance(v, str), "level": lambda v: 
 GOAL_FIELD_TYPES = {"items": _str_list, "fir": lambda v: type(v) is bool, "keys": _str_list,
                     "pos": lambda v: isinstance(v, str), "ko": lambda v: type(v) is bool}
 MAP_FIELD_TYPES = {"pos": _str_map, "raid": _number_or_none, "locks": _count_hash, "loot": _count_hash,
-                   "access": _str_list, "bosses": _str_list}
+                   "access": _str_list, "bosses": _str_list, "mobs": _str_list}
 
 
 def _fields_ok(row, types):
     return all(check(row[field]) for field, check in types.items() if field in row)
 
 
+def set_mode(mode):
+    """받을 데이터 종류를 바꿈 (fetch·load_all·overlap 이 MODE 를 씀)."""
+    global MODE, BASE_URL
+    MODE = mode
+    BASE_URL = f"https://json.tarkov.dev/{mode}"
+
+
+def _save(path, snapshot):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # 줄을 나눠 저장: 가지 기록(git diff)에서 무엇이 바뀌었는지 읽을 수 있게
+    path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+
+
+def compare_mode(mode, path, from_dir, corrections_path):
+    """한 모드 비교. 돌려줌: {"state": ok|baseline|broken|failed, "groups", "new", "warning"}.
+    받기·모양 확인에 실패해도 예외를 올리지 않음 (한쪽 실패가 다른 쪽을 막지 않게)."""
+    set_mode(mode)
+    name = MODE_NAMES[mode]
+    try:
+        new = build_snapshot(load_all(from_dir))
+    except (Exception, SystemExit) as error:  # build_snapshot 은 모양이 틀리면 SystemExit
+        print(f"{name} 데이터를 받지 못함: {type(error).__name__}: {str(error)[:200]}")
+        return {"state": "failed", "warning": f"{name} 데이터를 받지 못해 이번에는 {name} 를 비교하지 않았어요 ({type(error).__name__})"}
+    fetch_missing = new.pop("_missing", [])  # 요약본에는 저장하지 않음
+    old = read_snapshot(path)
+    if old is None:
+        print(f"{name} 기준 요약본을 새로 만듦: 퀘스트 {len(new['quests'])}개, 맵 {len(new['maps'])}개 (이 모드는 알림 없음)")
+        return {"state": "baseline", "new": new}
+    warning = looks_broken(old, new)
+    if warning:
+        return {"state": "broken", "warning": f"{name}: {warning}"}
+    missing = carry_over(old, new, fetch_missing)
+    groups = diff(old, new)
+    corrections = read_corrections(corrections_path)
+    if corrections is None:
+        print("보정 파일을 읽지 못함 → 겹침 확인을 건너뜀")
+        if groups:
+            groups.insert(0, (OVERLAP_TITLE, [line(RED, "보정 파일(data/corrections.json)을 읽지 못해 확인하지 못했어요")]))
+    else:
+        lines = overlap(old, new, corrections)
+        if lines:
+            groups.insert(0, (OVERLAP_TITLE, [line(RED, text) for text in lines]))
+    if missing:
+        # 못 받았거나 줄어든 데이터는 다른 변화가 없어도 카드로 알림 (조용히 비교가 멈추지 않게)
+        groups.append((REFERENCE + "받지 못한 데이터",
+                       [line(REF, f"{label}: 오늘은 비교하지 않았어요 (지난 값을 그대로 씀)") for label in missing]))
+    return {"state": "ok", "groups": groups, "new": new, "same": new == old}
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--snapshot")
+    parser.add_argument("--snapshot-dir")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--from-dir")
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--mention", action="store_true")
     parser.add_argument("--corrections", default=str(CORRECTIONS))
-    parser.add_argument("--mode", choices=sorted(MODE_NAMES), default="pve")
+    parser.add_argument("--modes", default="pve,regular")
     args = parser.parse_args()
-    global MODE, BASE_URL
-    MODE = args.mode
-    BASE_URL = f"https://json.tarkov.dev/{MODE}"
     sys.stdout.reconfigure(encoding="utf-8")
 
     if args.test:
-        deliver(test_payload(), args.dry_run)
+        deliver(test_payload(args.mention), args.dry_run)
         print("changed=false")
         return
-    if not args.snapshot:
-        parser.error("--snapshot 이 필요함")
+    if not args.snapshot_dir:
+        parser.error("--snapshot-dir 이 필요함")
+    modes = [m for m in args.modes.split(",") if m]
+    if not modes or any(m not in MODE_NAMES for m in modes):
+        parser.error(f"--modes 는 {', '.join(MODE_NAMES)} 중에서")
 
-    path = Path(args.snapshot)
-    new = build_snapshot(load_all(args.from_dir))
-    fetch_missing = new.pop("_missing", [])  # 요약본에는 저장하지 않음
-    old = read_snapshot(path)
+    folder = Path(args.snapshot_dir)
+    now = datetime.now(KST)
+    results = {mode: compare_mode(mode, folder / SNAPSHOT_FILES[mode], args.from_dir, args.corrections) for mode in modes}
+    set_mode(modes[0])
 
-    def save():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # 줄을 나눠 저장: 가지 기록(git diff)에서 무엇이 바뀌었는지 읽을 수 있게
-        path.write_text(json.dumps(new, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    warnings = [r["warning"] for r in results.values() if r.get("warning")]
+    per_mode = {mode: r["groups"] for mode, r in results.items() if r["state"] == "ok"}
+    groups = combine(per_mode) if any(per_mode.values()) else []
+    changed = False
 
-    if old is None:
-        save()
-        print(f"기준 요약본을 새로 만듦: 퀘스트 {len(new['quests'])}개, 맵 {len(new['maps'])}개 (알림 없음)")
-        print("changed=true")
-        return
+    # 처음 만든 기준, 바뀐 것은 없지만 옛 요약본에 없던 칸을 채운 것은 알림 없이 저장
+    for mode, r in results.items():
+        if r["state"] == "baseline" or (r["state"] == "ok" and not r["groups"] and not r["same"]):
+            _save(folder / SNAPSHOT_FILES[mode], r["new"])
+            changed = True
 
-    warning = looks_broken(old, new)
-    missing = carry_over(old, new, fetch_missing)
-    groups = [] if warning else diff(old, new)
-    if not warning:
-        corrections = read_corrections(args.corrections)
-        if corrections is None:
-            print("보정 파일을 읽지 못함 → 겹침 확인을 건너뜀")
-            if groups:
-                groups.insert(0, (OVERLAP_TITLE, ["보정 파일(data/corrections.json)을 읽지 못해 확인하지 못했어요"]))
-        else:
-            lines = overlap(old, new, corrections)
-            if lines:
-                groups.insert(0, (OVERLAP_TITLE, lines))
-    if missing and not warning:
-        # 못 받았거나 줄어든 데이터는 다른 변화가 없어도 카드로 알림 (조용히 비교가 멈추지 않게)
-        groups.append((REFERENCE + "받지 못한 데이터", [f"{label}: 오늘은 비교하지 않았어요 (지난 값을 그대로 씀)" for label in missing]))
-    if not warning and not groups:
-        # 옛 요약본에 없던 칸(보스 등장 구역·좌표 지문 등)은 알림 없이 채워 둠 → 다음부터 비교됨
-        if new != old:
-            save()
-            print("바뀐 것 없음 (요약본에 새 칸을 채움)")
-            print("changed=true")
-            return
+    # 카드: 바뀐 것이 있거나 dev 가 고장 난 것 같을 때. 받기 실패만 있는 날은 카드 없이 실행 기록에 실패로
+    broken = any(r["state"] == "broken" for r in results.values())
+    if groups or broken:
+        deliver(build_payload(groups, warnings, modes), args.dry_run)
+        # 알림을 보낸 뒤에만 기준을 바꿈 (보내기에 실패하면 다음에 다시 알림). 고장으로 보이는 모드는 기준을 그대로
+        for mode, r in results.items():
+            if r["state"] == "ok" and r["groups"]:
+                _save(folder / SNAPSHOT_FILES[mode], r["new"])
+                changed = True
+    else:
         print("바뀐 것 없음")
-        print("changed=false")
-        return
 
-    deliver(build_payload(groups, warning), args.dry_run)
-    # 알림을 보낸 뒤에만 기준을 바꿈 (보내기에 실패하면 내일 다시 알림). 고장으로 보이는 날은 기준을 그대로
-    if warning:
-        print("changed=false")
-        return
-    save()
-    print("changed=true")
+    # 반영 현황 글 (매번 '마지막 확인'을 고침. status.json 은 날짜·글 번호가 바뀔 때만 저장 → 가지 기록이 시끄럽지 않게)
+    status_path = folder / STATUS_FILE
+    status = read_status(status_path)
+    before = json.dumps(status, sort_keys=True)
+    today = now.strftime("%Y-%m-%d")
+    for mode, groups_of_mode in per_mode.items():
+        note_changes(status, mode, [g for g in groups_of_mode if g[0] != OVERLAP_TITLE
+                                    and g[0] != REFERENCE + "받지 못한 데이터"], today)
+    if any(r["state"] in ("ok", "baseline") for r in results.values()):
+        status["since"] = status.get("since") or today
+    checked = {mode: now.strftime("%m-%d %H:%M") for mode, r in results.items() if r["state"] in ("ok", "baseline")}
+    update_status_message(status, status_payload(status, checked, modes), args.dry_run)
+    if json.dumps(status, sort_keys=True) != before:
+        _save(status_path, status)
+        changed = True
+
+    print(f"changed={'true' if changed else 'false'}")
+    if any(r["state"] == "failed" for r in results.values()):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
