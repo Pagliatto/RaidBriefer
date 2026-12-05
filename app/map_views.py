@@ -253,6 +253,17 @@ def loose_spots(map_key: str, item_ids: set[str]) -> dict[str, list]:
 GOONS_ESCORTS = {"followerBigPipe", "followerBirdEye"}  # Knight 와 같이 나오는 군즈 멤버
 BITCOIN_ID = "59faff1d86f7746c51718c9c"  # 현물 비트코인
 KEY_NAME = re.compile(r"\bkey\b|keycard|key card", re.I)  # 영어 이름으로 열쇠·키카드 구분
+# 캐릭터 피규어(타르코 피규어: 상인·스캐브·보스 등, 프레스티지 퀘스트에 필요) = 영어 이름에 figurine, 옛 귀중품 피규어 6종은 뺌.
+# 2026-12 기준 tarkov.dev 바닥 자리에 아직 없음 → 들어오면 저절로 지도에 뜸
+FIGURINE_NAME = re.compile(r"\bfigurine\b", re.I)
+OLD_FIGURINES = {
+    "573478bc24597738002c6175",  # Horse figurine
+    "59e3639286f7741777737013",  # Bronze lion figurine
+    "59e3658a86f7741776641ac4",  # Cat figurine
+    "5bc9bc53d4351e00367fbcee",  # Golden rooster figurine
+    "5e54f62086f774219b0f1937",  # Raven figurine
+    "62a091170b9d3c46de5b6cf2",  # Axel parrot figurine
+}
 
 
 def _xzy(position: dict) -> list[float]:
@@ -460,7 +471,7 @@ def features(map_key: str) -> dict:
     - extracts : 탈출구 (영어 이름, pmc/scav/shared)
     - transits : 트랜짓 (영어 이름)
     - locks    : 열쇠로 여는 문·트렁크 (필요한 열쇠 한국어 이름)
-    - loot     : 귀중품이 바닥에 생기는 곳 (그 자리 아이템 이름 몇 개)
+    - loot     : 비트코인·열쇠·캐릭터 피규어가 바닥에 생기는 곳
     합친 맵(야간 공장 등)은 기본 맵(낮) 것만 씀"""
     from app.quests import MERGED_MAPS
 
@@ -532,19 +543,22 @@ def features(map_key: str) -> dict:
                 "power": bool(lock.get("needsPower")),
                 "pos": _xzy(lock["position"]),
             })
-    # 바닥 아이템 자리: 비트코인 / 열쇠(키카드 포함)만 (기타 귀중품 표시는 2026-11-23 사용자 결정으로 없앰)
+    # 바닥 아이템 자리: 비트코인 / 열쇠(키카드 포함) / 캐릭터 피규어만 (기타 귀중품 표시는 2026-11-23 사용자 결정으로 없앰)
     for loose in m.get("lootLoose") or []:
         if not loose.get("position"):
             continue
         ids = loose.get("items") or []
         key_ids = [i for i in ids if KEY_NAME.search(items.en.get(f"{i} Name", "")) and item_name(i)]
-        if BITCOIN_ID not in ids and not key_ids:
+        figurine_ids = [i for i in ids if i not in OLD_FIGURINES
+                        and FIGURINE_NAME.search(items.en.get(f"{i} Name", "")) and item_name(i)]
+        if BITCOIN_ID not in ids and not key_ids and not figurine_ids:
             continue
         result["loot"].append({
             "pos": _xzy(loose["position"]),
             "bitcoin": BITCOIN_ID in ids,
             "keys": [item_name(i) for i in key_ids],
             "keyWikis": [tarkov_api.key_wiki(i) for i in key_ids],  # keys 와 같은 순서
+            "figurines": [item_name(i) for i in figurine_ids],
         })
     from app import editor
     return editor.feature_keys(map_key, result)
