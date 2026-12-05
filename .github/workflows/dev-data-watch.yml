@@ -1,12 +1,14 @@
-# 하루 한 번 tarkov.dev 데이터(퀘스트·지도 표시)를 지난번과 비교해서, 바뀌었으면 디스코드 관리자 채널에 알린다.
-# 지난 상태(요약본)는 dev-data-snapshot 가지의 snapshot.json 에 둔다 (main 과 섞이지 않음, 가지 기록이 곧 변경 이력).
+# 3시간마다 tarkov.dev 데이터(PvE·PvP)를 지난번과 비교해서, 바뀌었으면 디스코드 관리자 채널에 카드 한 장으로 알린다.
+# 데이터 종류별 마지막으로 바뀐 날은 '반영 현황' 글 하나를 매번 고쳐서 보여 준다.
+# 지난 상태(요약본)는 dev-data-snapshot 가지의 snapshot.json(PvE)·snapshot-regular.json(PvP)·status.json(반영 현황) 에 둔다 (main 과 섞이지 않음, 가지 기록이 곧 변경 이력).
 # 손으로 실행(Run workflow)하면 기본은 미리 보기: 디스코드로 보내지 않고 기준도 바꾸지 않고, 보낼 내용만 실행 기록에 찍는다.
 # 'test_card' 를 켜면 연결 확인용 시험 카드 한 장만 보낸다 (기준은 그대로).
 name: Dev data watch
 
 on:
   schedule:
-    - cron: "17 21 * * *" # 매일 06:17 (한국 시간). 정각은 깃허브가 붐벼서 피함
+    - cron: "17 */3 * * *" # 3시간마다 (한국 시간 00:17·03:17·06:17…). 정각은 깃허브가 붐벼서 피함.
+    # 깃허브 예약은 몇 시간씩 늦기도 해서 하루 한 번이면 알림이 반나절 늦을 수 있음 (2026-12-05)
   workflow_dispatch:
     inputs:
       preview:
@@ -46,6 +48,8 @@ jobs:
             git show FETCH_HEAD:snapshot.json > "$RUNNER_TEMP/snap/snapshot.json" || rm -f "$RUNNER_TEMP/snap/snapshot.json"
             # PvP 데이터(regular) 요약본: 처음에는 없음 → 그날은 기준만 만들고 알림 없음
             git show FETCH_HEAD:snapshot-regular.json > "$RUNNER_TEMP/snap/snapshot-regular.json" || rm -f "$RUNNER_TEMP/snap/snapshot-regular.json"
+            # 반영 현황 (글 번호·데이터 종류별 마지막으로 바뀐 날). 없으면 글을 새로 올림
+            git show FETCH_HEAD:status.json > "$RUNNER_TEMP/snap/status.json" || rm -f "$RUNNER_TEMP/snap/status.json"
             echo "exists=true" >> "$GITHUB_OUTPUT"
           elif [ "$code" = "2" ]; then
             echo "No snapshot branch yet: this run only creates the baseline."
@@ -59,6 +63,8 @@ jobs:
         id: watch
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_DEV_DATA }}
+          # 🔴 가 있을 때 멘션할 역할 번호 (비어 있으면 멘션 없이 카드만)
+          ROLE_ID: ${{ secrets.DISCORD_DEV_DATA_ROLE_ID }}
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
           TEST_CARD: ${{ github.event_name == 'workflow_dispatch' && inputs.test_card }}
         run: |
@@ -71,20 +77,11 @@ jobs:
           fi
           flags=""
           if [ "$PREVIEW" = "true" ]; then flags="--dry-run"; fi
-          # PvE 와 PvP(regular) 데이터를 따로 비교 (요약본·카드도 따로). 한쪽이 실패해도 다른 쪽 결과는 저장하고, 끝에 실패로 표시
-          changed=false
+          # PvE·PvP 를 한 번에 비교해서 카드 한 장. 한쪽을 못 받으면 받은 쪽은 처리·저장하고 종료 코드 1 (실행 기록에 실패)
           status=0
-          for mode in pve regular; do
-            snap="$RUNNER_TEMP/snap/snapshot.json"
-            if [ "$mode" = "regular" ]; then snap="$RUNNER_TEMP/snap/snapshot-regular.json"; fi
-            if python3 .github/scripts/dev_data_watch.py --mode "$mode" --snapshot "$snap" $flags | tee "$RUNNER_TEMP/watch-$mode.log"; then
-              if [ "$(tail -n 1 "$RUNNER_TEMP/watch-$mode.log")" = "changed=true" ]; then changed=true; fi
-            else
-              echo "$mode comparison failed"
-              status=1
-            fi
-          done
-          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/dev_data_watch.py --snapshot-dir "$RUNNER_TEMP/snap" $flags | tee "$RUNNER_TEMP/watch.log" || status=$?
+          last="$(tail -n 1 "$RUNNER_TEMP/watch.log")"
+          case "$last" in changed=true|changed=false) echo "$last" >> "$GITHUB_OUTPUT" ;; *) echo "changed=false" >> "$GITHUB_OUTPUT" ;; esac
           exit $status
 
       - name: Save the new snapshot
@@ -97,12 +94,13 @@ jobs:
             git worktree add -B "$SNAPSHOT_BRANCH" "$dir" FETCH_HEAD
           else
             git worktree add --orphan -b "$SNAPSHOT_BRANCH" "$dir"
-            printf '%s\n' "Daily summary of tarkov.dev PvE data (quests, extracts, transits, BTR stops)." \
+            printf '%s\n' "Summary of tarkov.dev PvE/PvP data (snapshot.json, snapshot-regular.json) and the status post (status.json)." \
               "Written by the Dev data watch workflow on main. Do not edit by hand." > "$dir/README.md"
           fi
           # 한쪽이 실패해 그 요약본이 없어도 다른 쪽은 저장 (Codex 122)
           if [ -f "$RUNNER_TEMP/snap/snapshot.json" ]; then cp "$RUNNER_TEMP/snap/snapshot.json" "$dir/snapshot.json"; fi
           if [ -f "$RUNNER_TEMP/snap/snapshot-regular.json" ]; then cp "$RUNNER_TEMP/snap/snapshot-regular.json" "$dir/snapshot-regular.json"; fi
+          if [ -f "$RUNNER_TEMP/snap/status.json" ]; then cp "$RUNNER_TEMP/snap/status.json" "$dir/status.json"; fi
           cd "$dir"
           git add -A
           if git diff --cached --quiet; then echo "Nothing to save."; exit 0; fi
