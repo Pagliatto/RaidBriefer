@@ -6882,6 +6882,14 @@
     357,
     "49edff9821"
    ],
+   "mobs": [
+    "bossBully",
+    "bossKnight",
+    "bossPartisan",
+    "pmcBEAR",
+    "pmcUSEC",
+    "sectantPriest"
+   ],
    "name": "Customs",
    "pos": {
     "Administration Gate (scav)": "7165bbb6e3",
@@ -6993,6 +7001,11 @@
     93,
     "ae912c9c2a"
    ],
+   "mobs": [
+    "bossTagilla",
+    "pmcBEAR",
+    "pmcUSEC"
+   ],
    "name": "Factory",
    "pos": {
     "Camera Bunker Door (scav)": "8cc70a7699",
@@ -7055,6 +7068,10 @@
     190,
     "5c1f4028aa"
    ],
+   "mobs": [
+    "pmcBEAR",
+    "pmcUSEC"
+   ],
    "name": "Ground Zero",
    "pos": {
     "Emercom Checkpoint (shared)": "296a26e3a6",
@@ -7104,6 +7121,11 @@
     276,
     "cad4ab8474"
    ],
+   "mobs": [
+    "pmcBEAR",
+    "pmcUSEC",
+    "sectantPriest"
+   ],
    "name": "Ground Zero 21+",
    "pos": {
     "Emercom Checkpoint (?)": "64005302e1",
@@ -7138,6 +7160,7 @@
     3,
     "7632ca872a"
    ],
+   "mobs": [],
    "name": "Ground Zero Tutorial",
    "pos": {},
    "raid": 30,
@@ -7167,6 +7190,13 @@
    "loot": [
     78,
     "d757eb2834"
+   ],
+   "mobs": [
+    "ExUsec",
+    "bossBullyBlackDiv",
+    "bossKnight",
+    "bossWedge",
+    "pmcBotBlackDiv"
    ],
    "name": "Icebreaker",
    "pos": {
@@ -7237,6 +7267,13 @@
     0,
     "97d170e155"
    ],
+   "mobs": [
+    "infectedAssault",
+    "infectedPmc",
+    "infectedTagilla",
+    "pmcBEAR",
+    "pmcUSEC"
+   ],
    "name": "Infected Factory",
    "pos": {},
    "raid": 15,
@@ -7264,6 +7301,13 @@
    "loot": [
     0,
     "97d170e155"
+   ],
+   "mobs": [
+    "infectedAssault",
+    "infectedPmc",
+    "infectedTagilla",
+    "pmcBEAR",
+    "pmcUSEC"
    ],
    "name": "Infected Lab",
    "pos": {},
@@ -7327,6 +7371,12 @@
    "loot": [
     588,
     "18a219abd7"
+   ],
+   "mobs": [
+    "bossKilla",
+    "bossTagilla",
+    "pmcBEAR",
+    "pmcUSEC"
    ],
    "name": "Interchange",
    "pos": {
@@ -7427,6 +7477,14 @@
     995,
     "8f9c8031b5"
    ],
+   "mobs": [
+    "bossKnight",
+    "bossPartisan",
+    "bossZryachiy",
+    "exUsecFree",
+    "pmcBEAR",
+    "pmcUSEC"
+   ],
    "name": "Lighthouse",
    "pos": {
     "Armored Train (shared)": "9cf41c0ce7",
@@ -7510,6 +7568,12 @@
     110,
     "c0faaccf5a"
    ],
+   "mobs": [
+    "bossTagilla",
+    "pmcBEAR",
+    "pmcUSEC",
+    "sectantPriest"
+   ],
    "name": "Night Factory",
    "pos": {
     "Camera Bunker Door (?)": "92eaa4c323",
@@ -7577,6 +7641,12 @@
    "loot": [
     516,
     "9755403dd3"
+   ],
+   "mobs": [
+    "PmcBot",
+    "bossGluhar",
+    "pmcBEAR",
+    "pmcUSEC"
    ],
    "name": "Reserve",
    "pos": {
@@ -7687,6 +7757,15 @@
    "loot": [
     458,
     "6979538442"
+   ],
+   "mobs": [
+    "Sentry",
+    "bossKnight",
+    "bossPartisan",
+    "bossSanitar",
+    "pmcBEAR",
+    "pmcUSEC",
+    "sectantPriest"
    ],
    "name": "Shoreline",
    "pos": {
@@ -7832,6 +7911,12 @@
     1063,
     "53545cbe15"
    ],
+   "mobs": [
+    "bossBoar",
+    "bossKolontay",
+    "pmcBEAR",
+    "pmcUSEC"
+   ],
    "name": "Streets of Tarkov",
    "pos": {
     "BTR: City Center": "32f213f299",
@@ -7900,6 +7985,16 @@
    "loot": [
     15,
     "5a5d88b5ad"
+   ],
+   "mobs": [
+    "blackDivision",
+    "bossBully",
+    "bossGluhar",
+    "bossKilla",
+    "bossSanitar",
+    "bossTagilla",
+    "vsRF",
+    "vsRFSniper"
    ],
    "name": "Terminal",
    "pos": {},
@@ -8001,6 +8096,11 @@
     378,
     "f6e4dfec7b"
    ],
+   "mobs": [
+    "PmcBot",
+    "pmcBEAR",
+    "pmcUSEC"
+   ],
    "name": "The Lab",
    "pos": {
     "Cargo Elevator (shared)": "7cbd5163df",
@@ -8053,6 +8153,13 @@
    "loot": [
     397,
     "b4eae96788"
+   ],
+   "mobs": [
+    "PmcBot",
+    "bossWedgeLab",
+    "pmcBEAR",
+    "pmcBotBlackDiv",
+    "pmcUSEC"
    ],
    "name": "The Lab (Dark)",
    "pos": {},
@@ -8108,6 +8215,11 @@
    "loot": [
     169,
     "8c163dbdaf"
+   ],
+   "mobs": [
+    "bossTagillaAgro",
+    "pmcBEAR",
+    "pmcUSEC"
    ],
    "name": "The Labyrinth",
    "pos": {
@@ -8185,6 +8297,14 @@
    "loot": [
     329,
     "945483f2ad"
+   ],
+   "mobs": [
+    "bossKnight",
+    "bossKojaniy",
+    "bossPartisan",
+    "pmcBEAR",
+    "pmcUSEC",
+    "sectantPriest"
    ],
    "name": "Woods",
    "pos": {

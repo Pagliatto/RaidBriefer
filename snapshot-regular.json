@@ -6882,6 +6882,12 @@
     357,
     "49edff9821"
    ],
+   "mobs": [
+    "bossBully",
+    "bossKnight",
+    "bossPartisan",
+    "sectantPriest"
+   ],
    "name": "Customs",
    "pos": {
     "Administration Gate (scav)": "7165bbb6e3",
@@ -6975,6 +6981,9 @@
     93,
     "ae912c9c2a"
    ],
+   "mobs": [
+    "bossTagilla"
+   ],
    "name": "Factory",
    "pos": {
     "Camera Bunker Door (scav)": "8cc70a7699",
@@ -7037,6 +7046,7 @@
     190,
     "5c1f4028aa"
    ],
+   "mobs": [],
    "name": "Ground Zero",
    "pos": {
     "Emercom Checkpoint (shared)": "296a26e3a6",
@@ -7086,6 +7096,9 @@
     276,
     "cad4ab8474"
    ],
+   "mobs": [
+    "sectantPriest"
+   ],
    "name": "Ground Zero 21+",
    "pos": {
     "Emercom Checkpoint (?)": "64005302e1",
@@ -7120,6 +7133,7 @@
     3,
     "7632ca872a"
    ],
+   "mobs": [],
    "name": "Ground Zero Tutorial",
    "pos": {},
    "raid": 30,
@@ -7149,6 +7163,13 @@
    "loot": [
     78,
     "d757eb2834"
+   ],
+   "mobs": [
+    "ExUsec",
+    "bossBullyBlackDiv",
+    "bossKnight",
+    "bossWedge",
+    "pmcBotBlackDiv"
    ],
    "name": "Icebreaker",
    "pos": {
@@ -7219,6 +7240,11 @@
     0,
     "97d170e155"
    ],
+   "mobs": [
+    "infectedAssault",
+    "infectedPmc",
+    "infectedTagilla"
+   ],
    "name": "Infected Factory",
    "pos": {},
    "raid": 20,
@@ -7246,6 +7272,11 @@
    "loot": [
     0,
     "97d170e155"
+   ],
+   "mobs": [
+    "infectedAssault",
+    "infectedPmc",
+    "infectedTagilla"
    ],
    "name": "Infected Lab",
    "pos": {},
@@ -7305,6 +7336,10 @@
    "loot": [
     588,
     "18a219abd7"
+   ],
+   "mobs": [
+    "bossKilla",
+    "bossTagilla"
    ],
    "name": "Interchange",
    "pos": {
@@ -7387,6 +7422,12 @@
     995,
     "8f9c8031b5"
    ],
+   "mobs": [
+    "bossKnight",
+    "bossPartisan",
+    "bossZryachiy",
+    "exUsecFree"
+   ],
    "name": "Lighthouse",
    "pos": {
     "Armored Train (shared)": "9cf41c0ce7",
@@ -7462,6 +7503,10 @@
     110,
     "c0faaccf5a"
    ],
+   "mobs": [
+    "bossTagilla",
+    "sectantPriest"
+   ],
    "name": "Night Factory",
    "pos": {
     "Camera Bunker Door (?)": "92eaa4c323",
@@ -7529,6 +7574,10 @@
    "loot": [
     516,
     "9755403dd3"
+   ],
+   "mobs": [
+    "PmcBot",
+    "bossGluhar"
    ],
    "name": "Reserve",
    "pos": {
@@ -7630,6 +7679,13 @@
    "loot": [
     458,
     "6979538442"
+   ],
+   "mobs": [
+    "Sentry",
+    "bossKnight",
+    "bossPartisan",
+    "bossSanitar",
+    "sectantPriest"
    ],
    "name": "Shoreline",
    "pos": {
@@ -7755,6 +7811,10 @@
     1063,
     "53545cbe15"
    ],
+   "mobs": [
+    "bossBoar",
+    "bossKolontay"
+   ],
    "name": "Streets of Tarkov",
    "pos": {
     "BTR: City Center": "32f213f299",
@@ -7829,6 +7889,16 @@
    "loot": [
     15,
     "5a5d88b5ad"
+   ],
+   "mobs": [
+    "blackDivision",
+    "bossBully",
+    "bossGluhar",
+    "bossKilla",
+    "bossSanitar",
+    "bossTagilla",
+    "vsRF",
+    "vsRFSniper"
    ],
    "name": "Terminal",
    "pos": {},
@@ -7930,6 +8000,9 @@
     378,
     "f6e4dfec7b"
    ],
+   "mobs": [
+    "PmcBot"
+   ],
    "name": "The Lab",
    "pos": {
     "Cargo Elevator (shared)": "7cbd5163df",
@@ -7978,6 +8051,11 @@
    "loot": [
     397,
     "b4eae96788"
+   ],
+   "mobs": [
+    "PmcBot",
+    "bossWedgeLab",
+    "pmcBotBlackDiv"
    ],
    "name": "The Lab (Dark)",
    "pos": {},
@@ -8029,6 +8107,9 @@
    "loot": [
     169,
     "8c163dbdaf"
+   ],
+   "mobs": [
+    "bossTagillaAgro"
    ],
    "name": "The Labyrinth",
    "pos": {
@@ -8106,6 +8187,12 @@
    "loot": [
     329,
     "945483f2ad"
+   ],
+   "mobs": [
+    "bossKnight",
+    "bossKojaniy",
+    "bossPartisan",
+    "sectantPriest"
    ],
    "name": "Woods",
    "pos": {
